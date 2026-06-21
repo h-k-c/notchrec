@@ -1,0 +1,121 @@
+import AVFoundation
+import CoreMedia
+
+/// Wraps `AVAssetWriter` for a single video track. Thread-safe: all mutating
+/// work runs on a private serial queue, so screen-capture callbacks (which
+/// arrive on ScreenCaptureKit's own queue) can append frames directly.
+///
+/// P1 is video-only. Audio inputs are added in P3.
+final class MovieWriter: @unchecked Sendable {
+
+    enum WriterError: Error, CustomStringConvertible {
+        case cannotCreateWriter
+        case cannotAddVideoInput
+        case notWriting(AVAssetWriter.Status)
+
+        var description: String {
+            switch self {
+            case .cannotCreateWriter: return "Failed to create AVAssetWriter"
+            case .cannotAddVideoInput: return "Failed to add video input"
+            case .notWriting(let s): return "Writer not in writing state (status=\(s.rawValue))"
+            }
+        }
+    }
+
+    let outputURL: URL
+    private let writer: AVAssetWriter
+    private let videoInput: AVAssetWriterInput
+    private let queue = DispatchQueue(label: "com.auralink.recorder.writer")
+
+    private var sessionStarted = false
+    private var firstPTS: CMTime = .invalid
+    private var lastPTS: CMTime = .invalid
+
+    /// Called (on the writer queue) with the elapsed seconds whenever a frame
+    /// is appended. Optional — the engine uses it to drive duration events.
+    var onProgress: (@Sendable (TimeInterval) -> Void)?
+
+    init(outputURL: URL, width: Int, height: Int, codec: VideoCodec, fps: Int) throws {
+        self.outputURL = outputURL
+
+        try? FileManager.default.removeItem(at: outputURL)
+
+        guard let writer = try? AVAssetWriter(outputURL: outputURL, fileType: .mp4) else {
+            throw WriterError.cannotCreateWriter
+        }
+        self.writer = writer
+
+        let codecType: AVVideoCodecType = (codec == .hevc) ? .hevc : .h264
+        let settings: [String: Any] = [
+            AVVideoCodecKey: codecType,
+            AVVideoWidthKey: width,
+            AVVideoHeightKey: height
+        ]
+        let input = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
+        input.expectsMediaDataInRealTime = true
+        self.videoInput = input
+
+        guard writer.canAdd(input) else { throw WriterError.cannotAddVideoInput }
+        writer.add(input)
+    }
+
+    /// Append one screen-capture video sample buffer. Safe to call from the
+    /// capture queue. Starts the writing session lazily on the first frame.
+    func appendVideo(_ sampleBuffer: CMSampleBuffer) {
+        queue.async { [self] in
+            guard CMSampleBufferDataIsReady(sampleBuffer),
+                  CMSampleBufferGetImageBuffer(sampleBuffer) != nil else { return }
+
+            let pts = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
+
+            if !sessionStarted {
+                guard writer.startWriting() else { return }
+                writer.startSession(atSourceTime: pts)
+                sessionStarted = true
+                firstPTS = pts
+            }
+
+            guard videoInput.isReadyForMoreMediaData else { return }
+            videoInput.append(sampleBuffer)
+            lastPTS = pts
+
+            if firstPTS.isValid {
+                let elapsed = CMTimeGetSeconds(CMTimeSubtract(pts, firstPTS))
+                onProgress?(elapsed)
+            }
+        }
+    }
+
+    /// Finalize the file. Returns the output URL on success.
+    func finish() async throws -> URL {
+        try await withCheckedThrowingContinuation { continuation in
+            queue.async { [self] in
+                guard sessionStarted else {
+                    continuation.resume(throwing: WriterError.notWriting(writer.status))
+                    return
+                }
+                // End at the real stop time (host clock), not the last changed
+                // frame. Screen capture only emits frames when pixels change, so
+                // a static tail would otherwise truncate the recording. Holding
+                // the session open to "now" keeps the final frame visible and
+                // makes the file duration match wall-clock time.
+                if lastPTS.isValid {
+                    let hostNow = CMClockGetTime(CMClockGetHostTimeClock())
+                    let endTime = (CMTimeCompare(hostNow, lastPTS) > 0) ? hostNow : lastPTS
+                    writer.endSession(atSourceTime: endTime)
+                }
+                videoInput.markAsFinished()
+                writer.finishWriting {
+                    if self.writer.status == .completed {
+                        continuation.resume(returning: self.outputURL)
+                    } else {
+                        let message = self.writer.error?.localizedDescription
+                            ?? "Writer finished with status \(self.writer.status.rawValue)"
+                        continuation.resume(throwing: WriterError.notWriting(self.writer.status))
+                        _ = message
+                    }
+                }
+            }
+        }
+    }
+}

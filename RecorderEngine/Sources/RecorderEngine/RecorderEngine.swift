@@ -1,0 +1,178 @@
+import AVFoundation
+import Foundation
+
+/// Public facade. Pure logic — no SwiftUI / AppKit dependency, so the menu-bar
+/// app, settings window and PingIsland plugin can all drive the same engine.
+///
+/// P1 scope: capture a full display to an `.mp4`. Camera (P2), audio (P3) and
+/// source filtering (P4) extend `start` without changing this surface.
+public actor RecorderEngine {
+
+    public private(set) var state: RecorderState = .idle
+
+    private var capturer: ScreenCapturer?
+    private var writer: MovieWriter?
+    private var outputURL: URL?
+    private var durationTicker: Task<Void, Never>?
+
+    private var eventContinuations: [UUID: AsyncStream<RecorderEvent>.Continuation] = [:]
+
+    public init() {}
+
+    // MARK: - Events
+
+    /// A fresh event stream. Multiple subscribers are supported.
+    public func events() -> AsyncStream<RecorderEvent> {
+        AsyncStream { continuation in
+            let id = UUID()
+            eventContinuations[id] = continuation
+            continuation.onTermination = { [weak self] _ in
+                Task { await self?.removeContinuation(id) }
+            }
+        }
+    }
+
+    private func removeContinuation(_ id: UUID) {
+        eventContinuations[id] = nil
+    }
+
+    private func emit(_ event: RecorderEvent) {
+        for continuation in eventContinuations.values {
+            continuation.yield(event)
+        }
+    }
+
+    private func setState(_ newState: RecorderState) {
+        state = newState
+        emit(.stateChanged(newState))
+    }
+
+    // MARK: - Control
+
+    public func start(_ config: RecordingConfig) async throws {
+        guard state == .idle || isErrorState else {
+            return
+        }
+        setState(.preparing)
+
+        guard case let .display(displayID) = config.source else {
+            // P1 only supports display capture.
+            let message = "Only display capture is supported in this build"
+            setState(.error(message))
+            emit(.failed(message))
+            throw NSError(
+                domain: "RecorderEngine", code: 1,
+                userInfo: [NSLocalizedDescriptionKey: message]
+            )
+        }
+
+        do {
+            let (w, h) = try ScreenCapturer.outputDimensions(
+                displayID: displayID, policy: config.resolution
+            )
+            let url = config.makeOutputURL()
+            let writer = try MovieWriter(
+                outputURL: url, width: w, height: h, codec: config.codec, fps: config.fps
+            )
+
+            let capturer = ScreenCapturer { [writer] sampleBuffer in
+                writer.appendVideo(sampleBuffer)
+            }
+
+            try await capturer.start(
+                displayID: displayID,
+                fps: config.fps,
+                resolution: config.resolution,
+                showsCursor: config.showsCursor,
+                onError: { [weak self] error in
+                    Task { await self?.handleStreamError(error) }
+                }
+            )
+
+            self.writer = writer
+            self.capturer = capturer
+            self.outputURL = url
+
+            startDurationTicker()
+            setState(.recording)
+        } catch {
+            await teardown()
+            let message = String(describing: error)
+            setState(.error(message))
+            emit(.failed(message))
+            throw error
+        }
+    }
+
+    @discardableResult
+    public func stop() async throws -> URL {
+        guard state == .recording else {
+            throw NSError(
+                domain: "RecorderEngine", code: 2,
+                userInfo: [NSLocalizedDescriptionKey: "Not recording"]
+            )
+        }
+        setState(.stopping)
+        durationTicker?.cancel()
+        durationTicker = nil
+
+        do {
+            try await capturer?.stop()
+            guard let writer else {
+                throw NSError(
+                    domain: "RecorderEngine", code: 3,
+                    userInfo: [NSLocalizedDescriptionKey: "No active writer"]
+                )
+            }
+            let url = try await writer.finish()
+            await teardown()
+            setState(.idle)
+            emit(.finished(url))
+            return url
+        } catch {
+            await teardown()
+            let message = String(describing: error)
+            setState(.error(message))
+            emit(.failed(message))
+            throw error
+        }
+    }
+
+    // MARK: - Internals
+
+    private var isErrorState: Bool {
+        if case .error = state { return true }
+        return false
+    }
+
+    private func handleStreamError(_ error: Error) async {
+        guard state == .recording else { return }
+        let message = "Capture stopped: \(error.localizedDescription)"
+        durationTicker?.cancel()
+        durationTicker = nil
+        try? await capturer?.stop()
+        if let writer { _ = try? await writer.finish() }
+        await teardown()
+        setState(.error(message))
+        emit(.failed(message))
+    }
+
+    private func startDurationTicker() {
+        durationTicker = Task { [weak self] in
+            let start = Date()
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 500_000_000)
+                if Task.isCancelled { break }
+                await self?.emit(.durationUpdated(Date().timeIntervalSince(start)))
+            }
+        }
+    }
+
+    private func teardown() async {
+        capturer = nil
+        writer = nil
+        outputURL = nil
+        durationTicker?.cancel()
+        durationTicker = nil
+    }
+}

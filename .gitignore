@@ -1,0 +1,13 @@
+# Swift / SwiftPM
+.build/
+.swiftpm/
+Package.resolved
+DerivedData/
+*.xcuserstate
+
+# macOS
+.DS_Store
+
+# Local recordings / scratch
+*.mp4
+/tmp/

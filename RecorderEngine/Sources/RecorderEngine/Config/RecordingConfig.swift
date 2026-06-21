@@ -1,0 +1,51 @@
+import Foundation
+
+public enum VideoCodec: Sendable {
+    case h264
+    case hevc
+}
+
+/// How to size the output relative to the captured display.
+public enum ResolutionPolicy: Sendable, Equatable {
+    /// Native pixel dimensions of the display.
+    case native
+    /// Scale native dimensions by a factor (0 < factor <= 1).
+    case scale(Double)
+    /// Explicit output dimensions in pixels.
+    case fixed(width: Int, height: Int)
+}
+
+/// Everything needed to start one recording. Pure value type.
+public struct RecordingConfig: Sendable {
+    public var source: CaptureSource
+    public var fps: Int
+    public var codec: VideoCodec
+    public var resolution: ResolutionPolicy
+    public var showsCursor: Bool
+    public var outputDirectory: URL
+
+    public init(
+        source: CaptureSource = .mainDisplay,
+        fps: Int = 30,
+        codec: VideoCodec = .h264,
+        resolution: ResolutionPolicy = .native,
+        showsCursor: Bool = true,
+        outputDirectory: URL = FileManager.default.temporaryDirectory
+    ) {
+        self.source = source
+        self.fps = fps
+        self.codec = codec
+        self.resolution = resolution
+        self.showsCursor = showsCursor
+        self.outputDirectory = outputDirectory
+    }
+
+    /// Builds a timestamped output URL like `VideoLoom-20260621-143000.mp4`.
+    public func makeOutputURL(now: Date = Date()) -> URL {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyyMMdd-HHmmss"
+        let name = "VideoLoom-\(formatter.string(from: now)).mp4"
+        return outputDirectory.appendingPathComponent(name)
+    }
+}
