@@ -24,13 +24,20 @@ public struct RecordingConfig: Sendable {
     public var showsCursor: Bool
     public var outputDirectory: URL
 
+    // P2: optional circular camera bubble burned into the frame.
+    /// `nil` = no camera overlay.
+    public var camera: DeviceInfo?
+    public var cameraBubble: BubbleLayout
+
     public init(
         source: CaptureSource = .mainDisplay,
         fps: Int = 30,
         codec: VideoCodec = .h264,
         resolution: ResolutionPolicy = .native,
         showsCursor: Bool = true,
-        outputDirectory: URL = FileManager.default.temporaryDirectory
+        outputDirectory: URL = FileManager.default.temporaryDirectory,
+        camera: DeviceInfo? = nil,
+        cameraBubble: BubbleLayout = BubbleLayout()
     ) {
         self.source = source
         self.fps = fps
@@ -38,6 +45,8 @@ public struct RecordingConfig: Sendable {
         self.resolution = resolution
         self.showsCursor = showsCursor
         self.outputDirectory = outputDirectory
+        self.camera = camera
+        self.cameraBubble = cameraBubble
     }
 
     /// Builds a timestamped output URL like `VideoLoom-20260621-143000.mp4`.
