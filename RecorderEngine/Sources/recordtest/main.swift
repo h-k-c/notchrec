@@ -1,18 +1,41 @@
+import AppKit
+import CoreGraphics
 import Foundation
 import RecorderEngine
 
-// P1/P2 validation harness:
-//   swift run recordtest [seconds] [outputDir] [--camera]
-// Records the main display for N seconds (default 5) to an .mp4, then prints
-// the file path. With --camera, burns the default camera in as a bottom-right
-// circular bubble (P2). Requires Screen Recording (and Camera) permission for
-// the running terminal.
+// Window / application capture builds a per-window CGS filter, which aborts with
+// `CGS_REQUIRE_INIT` unless the process has a window-server connection. A bare
+// SwiftPM tool has none; touching `NSApplication.shared` establishes it so this
+// harness can validate window/app capture (the real app gets this for free).
+_ = NSApplication.shared
+
+// P1–P4 validation harness:
+//   swift run recordtest [seconds] [outputDir] [flags]
+// Flags:
+//   --camera            burn the default camera in as a bottom-right bubble (P2)
+//   --mic               record the default microphone as an AAC track (P3)
+//   --sysaudio          record system/desktop audio as an AAC track (P3)
+//   --list              print capturable windows + apps, then exit (P4)
+//   --window <id>       capture a single window by id (see --list) (P4)
+//   --app <bundleID>    capture all windows of an app (P4)
+//   --region x,y,w,h    capture a sub-rect of the main display, in points (P4)
+//   --fps <n>           target frame rate (default 30)
+//   --scale <0..1>      scale output relative to native (default native)
+// Requires Screen Recording (and Camera/Microphone) permission for the terminal.
 
 let arguments = CommandLine.arguments
 let positional = arguments.dropFirst().filter { !$0.hasPrefix("--") }
 let useCamera = arguments.contains("--camera")
 let useMic = arguments.contains("--mic")
 let useSystemAudio = arguments.contains("--sysaudio")
+let listSources = arguments.contains("--list")
+
+/// Value following a `--flag`, or nil if absent.
+func flagValue(_ name: String) -> String? {
+    guard let i = arguments.firstIndex(of: name), i + 1 < arguments.count else { return nil }
+    return arguments[i + 1]
+}
+
 let seconds = Double(positional.first ?? "") ?? 5.0
 let outputDir: URL = {
     if positional.count > 1 {
@@ -21,9 +44,53 @@ let outputDir: URL = {
     return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Desktop")
 }()
 
+/// Resolve the capture source from flags, defaulting to the main display.
+func resolveSource(using engine: RecorderEngine) async -> CaptureSource {
+    if let idString = flagValue("--window"), let id = UInt32(idString) {
+        return .window(windowID: id)
+    }
+    if let bundleID = flagValue("--app") {
+        return .application(bundleID: bundleID)
+    }
+    if let spec = flagValue("--region") {
+        let parts = spec.split(separator: ",").compactMap { Double($0) }
+        if parts.count == 4 {
+            let rect = CGRect(x: parts[0], y: parts[1], width: parts[2], height: parts[3])
+            return .region(displayID: CGMainDisplayID(), rect: rect)
+        }
+        print("⚠️ --region expects x,y,w,h; falling back to main display")
+    }
+    return .mainDisplay
+}
+
+/// Print capturable windows + apps, then return.
+func printSources(_ engine: RecorderEngine) async {
+    do {
+        let windows = try await engine.availableWindows()
+        print("Windows (\(windows.count)):")
+        for w in windows.prefix(40) {
+            let title = w.title.isEmpty ? "—" : w.title
+            let size = "\(Int(w.frame.width))×\(Int(w.frame.height))"
+            print("  [\(w.id)] \(w.appName): \(title)  (\(size))")
+        }
+        let apps = try await engine.availableApplications()
+        print("\nApplications (\(apps.count)):")
+        for a in apps {
+            print("  \(a.id)  —  \(a.name) (\(a.windowCount) window(s))")
+        }
+    } catch {
+        print("Failed to enumerate sources: \(error)")
+    }
+}
+
 @MainActor
 func run() async {
     let engine = RecorderEngine()
+
+    if listSources {
+        await printSources(engine)
+        return
+    }
 
     // Observe events on a background task.
     let eventTask = Task {
@@ -66,11 +133,18 @@ func run() async {
         print("System audio: capturing desktop audio")
     }
 
+    let source = await resolveSource(using: engine)
+    let fps = flagValue("--fps").flatMap { Int($0) } ?? 30
+    let resolution: ResolutionPolicy = {
+        if let f = flagValue("--scale").flatMap({ Double($0) }) { return .scale(f) }
+        return .native
+    }()
+
     let config = RecordingConfig(
-        source: .mainDisplay,
-        fps: 30,
+        source: source,
+        fps: fps,
         codec: .h264,
-        resolution: .native,
+        resolution: resolution,
         showsCursor: true,
         outputDirectory: outputDir,
         camera: selectedCamera,
@@ -80,7 +154,7 @@ func run() async {
     )
 
     do {
-        print("Recording main display for \(seconds)s → \(outputDir.path)")
+        print("Recording \(source) for \(seconds)s → \(outputDir.path)")
         try await engine.start(config)
         try await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
         let url = try await engine.stop()

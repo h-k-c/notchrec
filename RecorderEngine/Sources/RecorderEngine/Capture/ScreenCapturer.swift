@@ -1,23 +1,13 @@
 import AVFoundation
 import ScreenCaptureKit
 
-/// Wraps an `SCStream` capturing a single display. Delivers completed video
-/// frames to `onSample` on ScreenCaptureKit's delivery queue.
+/// Wraps an `SCStream` capturing a resolved source (display / window / app /
+/// region). Delivers completed video frames to `onSample`, and optional
+/// system-audio buffers to `onAudioSample`, on ScreenCaptureKit's queues.
 ///
-/// P1: full display only, video only (`capturesAudio` stays off until P3).
+/// Source selection and sizing live in `SourceResolver`; this type just
+/// configures and drives the stream from a `SourceResolver.Resolved`.
 final class ScreenCapturer: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendable {
-
-    enum CaptureError: Error, CustomStringConvertible {
-        case displayNotFound(CGDirectDisplayID)
-        case noDisplayMode(CGDirectDisplayID)
-
-        var description: String {
-            switch self {
-            case .displayNotFound(let id): return "Display \(id) not found among shareable content"
-            case .noDisplayMode(let id): return "Could not read display mode for \(id)"
-            }
-        }
-    }
 
     /// Resolved output pixel dimensions, set once `start` configures the stream.
     private(set) var outputWidth = 0
@@ -41,67 +31,36 @@ final class ScreenCapturer: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
         self.onAudioSample = onAudioSample
     }
 
-    /// Computes output dimensions for a display under the given resolution policy.
-    /// Returns even numbers (H.264 requires even width/height).
-    static func outputDimensions(
-        displayID: CGDirectDisplayID,
-        policy: ResolutionPolicy
-    ) throws -> (width: Int, height: Int) {
-        guard let mode = CGDisplayCopyDisplayMode(displayID) else {
-            throw CaptureError.noDisplayMode(displayID)
-        }
-        let nativeW = mode.pixelWidth
-        let nativeH = mode.pixelHeight
-
-        let (w, h): (Int, Int)
-        switch policy {
-        case .native:
-            (w, h) = (nativeW, nativeH)
-        case .scale(let factor):
-            let clamped = min(max(factor, 0.1), 1.0)
-            (w, h) = (Int(Double(nativeW) * clamped), Int(Double(nativeH) * clamped))
-        case .fixed(let fw, let fh):
-            (w, h) = (fw, fh)
-        }
-        return (w - (w % 2), h - (h % 2))
-    }
-
-    /// Begin capturing. `onError` reports asynchronous stream failures.
+    /// Begin capturing a pre-resolved source. `onError` reports asynchronous
+    /// stream failures.
     func start(
-        displayID: CGDirectDisplayID,
+        resolved: SourceResolver.Resolved,
         fps: Int,
-        resolution: ResolutionPolicy,
         showsCursor: Bool,
         captureSystemAudio: Bool = false,
         onError: @escaping @Sendable (Error) -> Void
     ) async throws {
         self.onStreamError = onError
 
-        let content = try await SCShareableContent.excludingDesktopWindows(
-            false, onScreenWindowsOnly: false
-        )
-        guard let scDisplay = content.displays.first(where: { $0.displayID == displayID }) else {
-            throw CaptureError.displayNotFound(displayID)
-        }
-
-        let (w, h) = try Self.outputDimensions(displayID: displayID, policy: resolution)
-        outputWidth = w
-        outputHeight = h
-
-        let filter = SCContentFilter(display: scDisplay, excludingWindows: [])
+        outputWidth = resolved.width
+        outputHeight = resolved.height
 
         let config = SCStreamConfiguration()
-        config.width = w
-        config.height = h
+        config.width = resolved.width
+        config.height = resolved.height
         config.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(max(fps, 1)))
         config.pixelFormat = kCVPixelFormatType_32BGRA
         config.showsCursor = showsCursor
         config.queueDepth = 6
+        // Region capture crops to a sub-rect of the display content.
+        if let sourceRect = resolved.sourceRect {
+            config.sourceRect = sourceRect
+        }
         if captureSystemAudio {
             config.capturesAudio = true
         }
 
-        let stream = SCStream(filter: filter, configuration: config, delegate: self)
+        let stream = SCStream(filter: resolved.filter, configuration: config, delegate: self)
         try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: sampleQueue)
         if captureSystemAudio {
             try stream.addStreamOutput(self, type: .audio, sampleHandlerQueue: audioQueue)

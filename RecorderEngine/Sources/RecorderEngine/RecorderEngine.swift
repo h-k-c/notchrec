@@ -34,6 +34,16 @@ public actor RecorderEngine {
         DeviceCatalog.microphones()
     }
 
+    /// On-screen windows that can be captured (P4), largest/most-relevant first.
+    public nonisolated func availableWindows() async throws -> [WindowInfo] {
+        try await SourceCatalog.windows()
+    }
+
+    /// Applications with at least one capturable on-screen window (P4).
+    public nonisolated func availableApplications() async throws -> [AppInfo] {
+        try await SourceCatalog.applications()
+    }
+
     // MARK: - Events
 
     /// A fresh event stream. Multiple subscribers are supported.
@@ -70,21 +80,14 @@ public actor RecorderEngine {
         }
         setState(.preparing)
 
-        guard case let .display(displayID) = config.source else {
-            // P1 only supports display capture.
-            let message = "Only display capture is supported in this build"
-            setState(.error(message))
-            emit(.failed(message))
-            throw NSError(
-                domain: "RecorderEngine", code: 1,
-                userInfo: [NSLocalizedDescriptionKey: message]
-            )
-        }
-
         do {
-            let (w, h) = try ScreenCapturer.outputDimensions(
-                displayID: displayID, policy: config.resolution
+            // Resolve the capture source (display / window / app / region) into a
+            // concrete content filter + output size before wiring the pipeline.
+            let resolved = try await SourceResolver.resolve(
+                config.source, resolution: config.resolution
             )
+            let w = resolved.width
+            let h = resolved.height
             let url = config.makeOutputURL()
             let writer = try MovieWriter(
                 outputURL: url, width: w, height: h, codec: config.codec, fps: config.fps,
@@ -146,9 +149,8 @@ public actor RecorderEngine {
             let capturer = ScreenCapturer(onSample: onSample, onAudioSample: onAudioSample)
 
             try await capturer.start(
-                displayID: displayID,
+                resolved: resolved,
                 fps: config.fps,
-                resolution: config.resolution,
                 showsCursor: config.showsCursor,
                 captureSystemAudio: config.captureSystemAudio,
                 onError: { [weak self] error in
