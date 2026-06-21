@@ -8,7 +8,8 @@ let package = Package(
     ],
     products: [
         .library(name: "RecorderEngine", targets: ["RecorderEngine"]),
-        .executable(name: "recordtest", targets: ["recordtest"])
+        .executable(name: "recordtest", targets: ["recordtest"]),
+        .executable(name: "VideoLoomApp", targets: ["VideoLoomApp"])
     ],
     targets: [
         .target(
@@ -19,6 +20,13 @@ let package = Package(
         ),
         .executableTarget(
             name: "recordtest",
+            dependencies: ["RecorderEngine"],
+            swiftSettings: [
+                .swiftLanguageMode(.v5)
+            ]
+        ),
+        .executableTarget(
+            name: "VideoLoomApp",
             dependencies: ["RecorderEngine"],
             swiftSettings: [
                 .swiftLanguageMode(.v5)

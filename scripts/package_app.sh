@@ -1,0 +1,71 @@
+#!/bin/bash
+# Builds VideoLoomApp via SwiftPM and assembles a signed VideoLoom.app bundle.
+# No Xcode project — the bundle is hand-assembled so TCC sees a proper app
+# (its own bundle id + usage strings + code signature).
+set -euo pipefail
+
+PKG_DIR="$(cd "$(dirname "$0")/../RecorderEngine" && pwd)"
+DIST_DIR="$(cd "$(dirname "$0")/.." && pwd)/dist"
+APP="$DIST_DIR/VideoLoom.app"
+BUNDLE_ID="com.auralink.recorder"
+IDENTITY="9C205D704107767839E42CA7443F2E434915EDCD" # Apple Development (Team M66U2RNMT2)
+CONFIG="${1:-release}"
+
+export DEVELOPER_DIR=/Applications/Xcode-beta.app/Contents/Developer
+
+echo "▶︎ Building VideoLoomApp ($CONFIG)…"
+( cd "$PKG_DIR" && swift build -c "$CONFIG" --product VideoLoomApp )
+BIN="$PKG_DIR/.build/$CONFIG/VideoLoomApp"
+
+echo "▶︎ Assembling $APP…"
+rm -rf "$APP"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+cp "$BIN" "$APP/Contents/MacOS/VideoLoom"
+
+cat > "$APP/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleName</key>            <string>VideoLoom</string>
+    <key>CFBundleDisplayName</key>     <string>VideoLoom</string>
+    <key>CFBundleIdentifier</key>      <string>$BUNDLE_ID</string>
+    <key>CFBundleExecutable</key>      <string>VideoLoom</string>
+    <key>CFBundlePackageType</key>     <string>APPL</string>
+    <key>CFBundleShortVersionString</key> <string>0.1.0</string>
+    <key>CFBundleVersion</key>         <string>1</string>
+    <key>LSMinimumSystemVersion</key>  <string>14.0</string>
+    <key>LSUIElement</key>             <true/>
+    <key>NSHighResolutionCapable</key> <true/>
+    <key>NSPrincipalClass</key>        <string>NSApplication</string>
+    <key>NSCameraUsageDescription</key>
+        <string>VideoLoom shows your camera as a circular bubble in the recording.</string>
+    <key>NSMicrophoneUsageDescription</key>
+        <string>VideoLoom records your microphone into the screen recording.</string>
+</dict>
+</plist>
+PLIST
+
+ENTITLEMENTS="$DIST_DIR/videoloom.entitlements"
+cat > "$ENTITLEMENTS" <<ENT
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>com.apple.security.device.camera</key>       <true/>
+    <key>com.apple.security.device.audio-input</key>  <true/>
+</dict>
+</plist>
+ENT
+
+echo "▶︎ Signing…"
+codesign --force --options runtime \
+    --entitlements "$ENTITLEMENTS" \
+    --identifier "$BUNDLE_ID" \
+    --sign "$IDENTITY" \
+    --timestamp=none \
+    "$APP"
+
+echo "▶︎ Verifying…"
+codesign --verify --verbose=2 "$APP"
+echo "✓ Built $APP"

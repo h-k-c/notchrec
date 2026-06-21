@@ -1,0 +1,98 @@
+import Foundation
+import RecorderEngine
+
+/// Low-frequency recording preferences, persisted in `UserDefaults`. The
+/// control panel reads these when assembling a `RecordingConfig`; the settings
+/// window edits them.
+struct RecorderSettings: Equatable {
+    var fps: Int
+    var codecIsHEVC: Bool
+    /// Output scale relative to native (1.0 = native resolution).
+    var scale: Double
+    var outputDirectory: URL
+    var bubbleCorner: BubbleLayout.Corner
+    var bubbleDiameterRatio: Double
+    var bubbleMarginRatio: Double
+
+    // MARK: Derived engine types
+
+    var codec: VideoCodec { codecIsHEVC ? .hevc : .h264 }
+
+    var resolution: ResolutionPolicy {
+        scale >= 0.999 ? .native : .scale(scale)
+    }
+
+    var bubbleLayout: BubbleLayout {
+        BubbleLayout(
+            corner: bubbleCorner,
+            diameterRatio: bubbleDiameterRatio,
+            marginRatio: bubbleMarginRatio
+        )
+    }
+
+    // MARK: Defaults
+
+    static var defaultOutputDirectory: URL {
+        FileManager.default.urls(for: .moviesDirectory, in: .userDomainMask).first
+            ?? FileManager.default.homeDirectoryForCurrentUser
+    }
+
+    static let `default` = RecorderSettings(
+        fps: 30,
+        codecIsHEVC: false,
+        scale: 1.0,
+        outputDirectory: defaultOutputDirectory,
+        bubbleCorner: .bottomRight,
+        bubbleDiameterRatio: 0.18,
+        bubbleMarginRatio: 0.03
+    )
+
+    // MARK: Persistence
+
+    private enum Key {
+        static let fps = "fps"
+        static let codecIsHEVC = "codecIsHEVC"
+        static let scale = "scale"
+        static let outputDirectory = "outputDirectoryPath"
+        static let bubbleCorner = "bubbleCorner"
+        static let bubbleDiameterRatio = "bubbleDiameterRatio"
+        static let bubbleMarginRatio = "bubbleMarginRatio"
+    }
+
+    static func load(from defaults: UserDefaults = .standard) -> RecorderSettings {
+        var settings = RecorderSettings.default
+        if defaults.object(forKey: Key.fps) != nil {
+            settings.fps = max(1, defaults.integer(forKey: Key.fps))
+        }
+        if defaults.object(forKey: Key.codecIsHEVC) != nil {
+            settings.codecIsHEVC = defaults.bool(forKey: Key.codecIsHEVC)
+        }
+        if defaults.object(forKey: Key.scale) != nil {
+            settings.scale = min(max(defaults.double(forKey: Key.scale), 0.1), 1.0)
+        }
+        if let path = defaults.string(forKey: Key.outputDirectory) {
+            settings.outputDirectory = URL(fileURLWithPath: path, isDirectory: true)
+        }
+        if let raw = defaults.string(forKey: Key.bubbleCorner),
+           let corner = BubbleLayout.Corner(rawValue: raw) {
+            settings.bubbleCorner = corner
+        }
+        if defaults.object(forKey: Key.bubbleDiameterRatio) != nil {
+            settings.bubbleDiameterRatio = defaults.double(forKey: Key.bubbleDiameterRatio)
+        }
+        if defaults.object(forKey: Key.bubbleMarginRatio) != nil {
+            settings.bubbleMarginRatio = defaults.double(forKey: Key.bubbleMarginRatio)
+        }
+        return settings
+    }
+
+    func save(to defaults: UserDefaults = .standard) {
+        defaults.set(fps, forKey: Key.fps)
+        defaults.set(codecIsHEVC, forKey: Key.codecIsHEVC)
+        defaults.set(scale, forKey: Key.scale)
+        defaults.set(outputDirectory.path, forKey: Key.outputDirectory)
+        defaults.set(bubbleCorner.rawValue, forKey: Key.bubbleCorner)
+        defaults.set(bubbleDiameterRatio, forKey: Key.bubbleDiameterRatio)
+        defaults.set(bubbleMarginRatio, forKey: Key.bubbleMarginRatio)
+    }
+}

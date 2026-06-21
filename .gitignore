@@ -11,3 +11,6 @@ DerivedData/
 # Local recordings / scratch
 *.mp4
 /tmp/
+
+# Packaged app output (built by scripts/package_app.sh)
+/dist/

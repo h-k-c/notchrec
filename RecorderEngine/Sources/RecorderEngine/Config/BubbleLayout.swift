@@ -4,7 +4,7 @@ import CoreGraphics
 /// Ratios are relative to the **shorter** output edge so the bubble keeps a
 /// consistent visual size regardless of aspect ratio.
 public struct BubbleLayout: Sendable, Equatable {
-    public enum Corner: Sendable, Equatable {
+    public enum Corner: String, Sendable, Equatable, CaseIterable {
         case topLeft
         case topRight
         case bottomLeft
