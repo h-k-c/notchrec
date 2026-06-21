@@ -8,8 +8,10 @@ enum Theme {
     static let panelWidth: CGFloat = 340
     static let tile: CGFloat = 12
     static let chip: CGFloat = 9
-    static let gap: CGFloat = 12
-    static let inset: CGFloat = 16
+    static let gap: CGFloat = 9
+    static let inset: CGFloat = 14
+    /// Fixed width of a device block so ~3 fit per row, the rest scroll right.
+    static let deviceBlock: CGFloat = 96
 }
 
 /// Frosted, selectable tile: an icon over a label. Used for capture-mode and
@@ -33,7 +35,7 @@ struct GlassTile: View {
                     .lineLimit(1)
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 11)
+            .padding(.vertical, 9)
             .background {
                 ZStack {
                     RoundedRectangle(cornerRadius: Theme.tile, style: .continuous)
@@ -91,6 +93,36 @@ struct GlassChip: View {
         }
         .buttonStyle(.plain)
         .disabled(disabled)
+    }
+}
+
+/// A horizontal row of fixed-width device blocks. About three fit across; any
+/// extras scroll to the right. Used for camera / microphone selection where the
+/// list is normally short.
+struct DeviceBlockRow: View {
+    let devices: [DeviceInfo]
+    let selection: String?
+    let select: (String) -> Void
+    var disabled: Bool = false
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                ForEach(devices) { device in
+                    GlassChip(
+                        title: device.name,
+                        isSelected: selection == device.id,
+                        disabled: disabled
+                    ) {
+                        select(device.id)
+                    }
+                    .frame(width: Theme.deviceBlock)
+                    .help(device.name)
+                }
+            }
+            .padding(.vertical, 1)
+        }
+        .scrollIndicators(.never)
     }
 }
 

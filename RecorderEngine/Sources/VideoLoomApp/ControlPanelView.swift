@@ -18,7 +18,8 @@ struct ControlPanelView: View {
             statusRow
             footer
         }
-        .padding(Theme.inset)
+        .padding(.horizontal, Theme.inset)
+        .padding(.vertical, 12)
         .frame(width: Theme.panelWidth)
         .task { await model.refreshSources() }
     }
@@ -122,36 +123,25 @@ struct ControlPanelView: View {
         }
     }
 
-    /// Device choosers shown only when their capture is on.
+    /// Device choosers shown only when their capture is on. Horizontal blocks —
+    /// about three across, the rest scroll right.
     @ViewBuilder
     private var deviceChips: some View {
         if model.cameraEnabled, model.cameras.count > 1 {
-            chipColumn(model.cameras, selection: model.selectedCameraID) {
-                model.selectedCameraID = $0
-            }
+            DeviceBlockRow(
+                devices: model.cameras,
+                selection: model.selectedCameraID,
+                select: { model.selectedCameraID = $0 },
+                disabled: model.isRecording
+            )
         }
         if model.micEnabled, model.microphones.count > 1 {
-            chipColumn(model.microphones, selection: model.selectedMicID) {
-                model.selectedMicID = $0
-            }
-        }
-    }
-
-    private func chipColumn(
-        _ devices: [DeviceInfo],
-        selection: String?,
-        select: @escaping (String) -> Void
-    ) -> some View {
-        VStack(spacing: 8) {
-            ForEach(devices) { device in
-                GlassChip(
-                    title: device.name,
-                    isSelected: selection == device.id,
-                    disabled: model.isRecording
-                ) {
-                    select(device.id)
-                }
-            }
+            DeviceBlockRow(
+                devices: model.microphones,
+                selection: model.selectedMicID,
+                select: { model.selectedMicID = $0 },
+                disabled: model.isRecording
+            )
         }
     }
 
@@ -173,7 +163,7 @@ struct ControlPanelView: View {
         }
         .controlSize(.large)
         .buttonStyle(.borderedProminent)
-        .tint(model.isRecording ? .secondary : .red)
+        .tint(model.isRecording ? .secondary : .blue)
         .disabled(isRecordButtonBusy)
     }
 
