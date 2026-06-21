@@ -1,6 +1,7 @@
 import CoreImage
 import CoreVideo
 import CoreGraphics
+import Metal
 
 /// Composites a screen frame with an optional circular camera bubble using
 /// Core Image (Metal-backed `CIContext`). Pure transform: same inputs →
@@ -22,11 +23,41 @@ final class FrameCompositor: @unchecked Sendable {
 
     let outputSize: CGSize
 
+    /// Metal-backed render context, reused across frames.
+    private let context: CIContext
+    /// BGRA pool sized to `outputSize`, reused across frames.
+    private let pool: CVPixelBufferPool?
+    /// sRGB color space for rendering into the output buffer.
+    private let colorSpace: CGColorSpace
+
     init(outputSize: CGSize) {
         self.outputSize = outputSize
-        // TODO(agent): create CVPixelBufferPool(BGRA, outputSize) and a
-        // Metal-backed CIContext (CIContext(mtlDevice:) when available, else
-        // CIContext(options:)). Store both for reuse.
+
+        // Metal-backed context when a GPU is available; fall back to default.
+        if let device = MTLCreateSystemDefaultDevice() {
+            self.context = CIContext(mtlDevice: device)
+        } else {
+            self.context = CIContext()
+        }
+
+        self.colorSpace = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+
+        let width = Int(outputSize.width.rounded())
+        let height = Int(outputSize.height.rounded())
+        let bufferAttributes: [String: Any] = [
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+            kCVPixelBufferWidthKey as String: width,
+            kCVPixelBufferHeightKey as String: height,
+            kCVPixelBufferIOSurfacePropertiesKey as String: [:],
+        ]
+        var createdPool: CVPixelBufferPool?
+        CVPixelBufferPoolCreate(
+            kCFAllocatorDefault,
+            nil,
+            bufferAttributes as CFDictionary,
+            &createdPool
+        )
+        self.pool = createdPool
     }
 
     /// Composite one screen frame with an optional circular camera bubble.
@@ -35,8 +66,108 @@ final class FrameCompositor: @unchecked Sendable {
         camera: CVPixelBuffer?,
         layout: BubbleLayout
     ) -> CVPixelBuffer? {
-        // TODO(agent): implement per the contract above.
-        // Passthrough placeholder so the package compiles until implemented:
-        return camera == nil ? screen : screen
+        // Cheap passthrough when there's no camera to overlay.
+        guard let camera else { return screen }
+        guard let pool else { return nil }
+
+        let outputRect = CGRect(origin: .zero, size: outputSize)
+
+        // Screen scaled/translated to exactly fill the output.
+        let screenImage = CIImage(cvPixelBuffer: screen)
+        let screenExtent = screenImage.extent
+        guard screenExtent.width > 0, screenExtent.height > 0 else { return nil }
+        let scaleX = outputSize.width / screenExtent.width
+        let scaleY = outputSize.height / screenExtent.height
+        let filledScreen = screenImage
+            .transformed(by: CGAffineTransform(translationX: -screenExtent.origin.x,
+                                               y: -screenExtent.origin.y))
+            .transformed(by: CGAffineTransform(scaleX: scaleX, y: scaleY))
+
+        // Camera: center-crop to square, scale to bubble diameter, circle mask.
+        let bubbleRect = layout.bubbleRect(in: outputSize)
+        let bubble = makeBubble(from: camera, diameter: bubbleRect.width)
+        let placedBubble = bubble.transformed(
+            by: CGAffineTransform(translationX: bubbleRect.origin.x,
+                                  y: bubbleRect.origin.y)
+        )
+
+        // Camera over screen, clamped to the output bounds.
+        let composited = placedBubble
+            .composited(over: filledScreen)
+            .cropped(to: outputRect)
+
+        // Render into a pooled buffer.
+        var pixelBuffer: CVPixelBuffer?
+        guard CVPixelBufferPoolCreatePixelBuffer(kCFAllocatorDefault, pool, &pixelBuffer) == kCVReturnSuccess,
+              let outBuffer = pixelBuffer else {
+            return nil
+        }
+
+        context.render(
+            composited,
+            to: outBuffer,
+            bounds: outputRect,
+            colorSpace: colorSpace
+        )
+        return outBuffer
+    }
+
+    /// Builds a circular camera bubble of `diameter` pixels, positioned with its
+    /// origin at (0,0) in Core Image space (origin bottom-left).
+    private func makeBubble(from camera: CVPixelBuffer, diameter: CGFloat) -> CIImage {
+        let cameraImage = CIImage(cvPixelBuffer: camera)
+        let extent = cameraImage.extent
+
+        // Center-crop to a square.
+        let side = min(extent.width, extent.height)
+        let cropOrigin = CGPoint(
+            x: extent.origin.x + (extent.width - side) / 2,
+            y: extent.origin.y + (extent.height - side) / 2
+        )
+        let squareRect = CGRect(origin: cropOrigin, size: CGSize(width: side, height: side))
+        let square = cameraImage
+            .cropped(to: squareRect)
+            .transformed(by: CGAffineTransform(translationX: -cropOrigin.x, y: -cropOrigin.y))
+
+        // Scale the square to the bubble diameter; origin now at (0,0).
+        let scale = side > 0 ? diameter / side : 1
+        let scaled = square.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+
+        // Radial-gradient alpha mask: opaque inside the circle, clear outside.
+        let radius = diameter / 2
+        let center = CIVector(x: radius, y: radius)
+        let mask = CIFilter(name: "CIRadialGradient", parameters: [
+            "inputCenter": center,
+            // Keep the falloff to a single pixel for a crisp, anti-aliased edge.
+            "inputRadius0": radius - 0.5,
+            "inputRadius1": radius + 0.5,
+            "inputColor0": CIColor(red: 1, green: 1, blue: 1, alpha: 1),
+            "inputColor1": CIColor(red: 0, green: 0, blue: 0, alpha: 0),
+        ])?.outputImage?.cropped(to: CGRect(x: 0, y: 0, width: diameter, height: diameter))
+
+        guard let mask else { return scaled }
+
+        let masked = CIFilter(name: "CIBlendWithMask", parameters: [
+            kCIInputImageKey: scaled,
+            kCIInputMaskImageKey: mask,
+        ])?.outputImage ?? scaled
+
+        // Nice-to-have: subtle white ring drawn cheaply as a thin gradient band.
+        let ringWidth: CGFloat = max(1, diameter * 0.012)
+        if let ring = CIFilter(name: "CIRadialGradient", parameters: [
+            "inputCenter": center,
+            "inputRadius0": radius - ringWidth,
+            "inputRadius1": radius,
+            "inputColor0": CIColor(red: 1, green: 1, blue: 1, alpha: 0),
+            "inputColor1": CIColor(red: 1, green: 1, blue: 1, alpha: 0.55),
+        ])?.outputImage?.cropped(to: CGRect(x: 0, y: 0, width: diameter, height: diameter)),
+           let ringMasked = CIFilter(name: "CIBlendWithMask", parameters: [
+               kCIInputImageKey: ring,
+               kCIInputMaskImageKey: mask,
+           ])?.outputImage {
+            return ringMasked.composited(over: masked)
+        }
+
+        return masked
     }
 }

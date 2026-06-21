@@ -1,4 +1,5 @@
 import AVFoundation
+import CoreMedia
 import Foundation
 
 /// Public facade. Pure logic — no SwiftUI / AppKit dependency, so the menu-bar
@@ -11,6 +12,7 @@ public actor RecorderEngine {
     public private(set) var state: RecorderState = .idle
 
     private var capturer: ScreenCapturer?
+    private var cameraCapturer: CameraCapturer?
     private var writer: MovieWriter?
     private var outputURL: URL?
     private var durationTicker: Task<Void, Never>?
@@ -18,6 +20,18 @@ public actor RecorderEngine {
     private var eventContinuations: [UUID: AsyncStream<RecorderEvent>.Continuation] = [:]
 
     public init() {}
+
+    // MARK: - Device discovery
+
+    /// Cameras available for the bubble overlay (default device first).
+    public nonisolated func availableCameras() -> [DeviceInfo] {
+        DeviceCatalog.cameras()
+    }
+
+    /// Microphones available for audio capture (P3), incl. iPhone via Continuity.
+    public nonisolated func availableMicrophones() -> [DeviceInfo] {
+        DeviceCatalog.microphones()
+    }
 
     // MARK: - Events
 
@@ -75,8 +89,42 @@ public actor RecorderEngine {
                 outputURL: url, width: w, height: h, codec: config.codec, fps: config.fps
             )
 
-            let capturer = ScreenCapturer { [writer] sampleBuffer in
-                writer.appendVideo(sampleBuffer)
+            // Optional camera-bubble pipeline. When a camera is configured we
+            // composite screen + circular camera per screen frame; otherwise the
+            // screen sample buffers go straight to the writer (cheaper path).
+            var compositor: FrameCompositor?
+            var relay: CameraFrameRelay?
+            var camera: CameraCapturer?
+            if config.camera != nil {
+                let frameRelay = CameraFrameRelay()
+                let frameCompositor = FrameCompositor(
+                    outputSize: CGSize(width: w, height: h)
+                )
+                let cameraCapturer = CameraCapturer { [frameRelay] pixelBuffer, _ in
+                    frameRelay.update(pixelBuffer)
+                }
+                // If the camera unplugs mid-recording, degrade to screen-only
+                // rather than freezing on the last camera frame.
+                cameraCapturer.onDisconnect = { [frameRelay] in frameRelay.clear() }
+                try cameraCapturer.start(deviceID: config.camera?.id)
+                relay = frameRelay
+                compositor = frameCompositor
+                camera = cameraCapturer
+            }
+
+            let bubble = config.cameraBubble
+            let capturer = ScreenCapturer { [writer, compositor, relay, bubble] sampleBuffer in
+                if let compositor, let relay {
+                    guard let screen = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
+                    let pts = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
+                    if let composited = compositor.composite(
+                        screen: screen, camera: relay.current(), layout: bubble
+                    ) {
+                        writer.appendComposited(composited, pts: pts)
+                    }
+                } else {
+                    writer.appendVideo(sampleBuffer)
+                }
             }
 
             try await capturer.start(
@@ -91,6 +139,7 @@ public actor RecorderEngine {
 
             self.writer = writer
             self.capturer = capturer
+            self.cameraCapturer = camera
             self.outputURL = url
 
             startDurationTicker()
@@ -115,6 +164,7 @@ public actor RecorderEngine {
         setState(.stopping)
         durationTicker?.cancel()
         durationTicker = nil
+        cameraCapturer?.stop()
 
         do {
             try await capturer?.stop()
@@ -150,6 +200,7 @@ public actor RecorderEngine {
         let message = "Capture stopped: \(error.localizedDescription)"
         durationTicker?.cancel()
         durationTicker = nil
+        cameraCapturer?.stop()
         try? await capturer?.stop()
         if let writer { _ = try? await writer.finish() }
         await teardown()
@@ -170,6 +221,7 @@ public actor RecorderEngine {
 
     private func teardown() async {
         capturer = nil
+        cameraCapturer = nil
         writer = nil
         outputURL = nil
         durationTicker?.cancel()

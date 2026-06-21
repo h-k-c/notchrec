@@ -1,16 +1,20 @@
 import Foundation
 import RecorderEngine
 
-// P1 validation harness:
-//   swift run recordtest [seconds] [outputDir]
+// P1/P2 validation harness:
+//   swift run recordtest [seconds] [outputDir] [--camera]
 // Records the main display for N seconds (default 5) to an .mp4, then prints
-// the file path. Requires Screen Recording permission for the running terminal.
+// the file path. With --camera, burns the default camera in as a bottom-right
+// circular bubble (P2). Requires Screen Recording (and Camera) permission for
+// the running terminal.
 
 let arguments = CommandLine.arguments
-let seconds = Double(arguments.count > 1 ? arguments[1] : "") ?? 5.0
+let positional = arguments.dropFirst().filter { !$0.hasPrefix("--") }
+let useCamera = arguments.contains("--camera")
+let seconds = Double(positional.first ?? "") ?? 5.0
 let outputDir: URL = {
-    if arguments.count > 2 {
-        return URL(fileURLWithPath: arguments[2], isDirectory: true)
+    if positional.count > 1 {
+        return URL(fileURLWithPath: positional[1], isDirectory: true)
     }
     return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Desktop")
 }()
@@ -36,13 +40,25 @@ func run() async {
         }
     }
 
+    var selectedCamera: DeviceInfo?
+    if useCamera {
+        selectedCamera = engine.availableCameras().first
+        if let cam = selectedCamera {
+            print("Camera bubble: \(cam.name)")
+        } else {
+            print("⚠️ --camera requested but no camera found; recording screen only")
+        }
+    }
+
     let config = RecordingConfig(
         source: .mainDisplay,
         fps: 30,
         codec: .h264,
         resolution: .native,
         showsCursor: true,
-        outputDirectory: outputDir
+        outputDirectory: outputDir,
+        camera: selectedCamera,
+        cameraBubble: BubbleLayout(corner: .bottomRight, diameterRatio: 0.18, marginRatio: 0.03)
     )
 
     do {

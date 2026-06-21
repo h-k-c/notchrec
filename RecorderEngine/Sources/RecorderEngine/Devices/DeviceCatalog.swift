@@ -22,36 +22,142 @@ final class DeviceCatalog: @unchecked Sendable {
 
     static let shared = DeviceCatalog()
 
-    /// Current cameras.
+    /// Current cameras. Default video device first (deduped by uniqueID).
     static func cameras() -> [DeviceInfo] {
-        // TODO(agent): AVCaptureDevice.DiscoverySession with deviceTypes
-        // [.builtInWideAngleCamera, .external, .continuityCamera] for .video,
-        // mapped to DeviceInfo(kind: .camera, isContinuity: type == .continuityCamera).
-        []
+        let session = AVCaptureDevice.DiscoverySession(
+            deviceTypes: [.builtInWideAngleCamera, .external, .continuityCamera],
+            mediaType: .video,
+            position: .unspecified
+        )
+
+        var ordered = session.devices
+        if let defaultDevice = AVCaptureDevice.default(for: .video) {
+            ordered.removeAll { $0.uniqueID == defaultDevice.uniqueID }
+            ordered.insert(defaultDevice, at: 0)
+        }
+
+        var seen = Set<String>()
+        return ordered.compactMap { device in
+            guard seen.insert(device.uniqueID).inserted else { return nil }
+            return DeviceInfo(
+                id: device.uniqueID,
+                name: device.localizedName,
+                kind: .camera,
+                isContinuity: device.deviceType == .continuityCamera
+            )
+        }
     }
 
     /// Current microphones (incl. iPhone via Continuity).
     static func microphones() -> [DeviceInfo] {
-        // TODO(agent): DiscoverySession for .audio (deviceTypes incl.
-        // .microphone / .external), mapped to DeviceInfo(kind: .microphone).
-        []
+        let session = AVCaptureDevice.DiscoverySession(
+            deviceTypes: [.microphone, .external],
+            mediaType: .audio,
+            position: .unspecified
+        )
+
+        var seen = Set<String>()
+        return session.devices.compactMap { device in
+            guard seen.insert(device.uniqueID).inserted else { return nil }
+            // Continuity mics surface as `.external`; the model id reliably
+            // marks an iPhone/iPad. Avoid over-claiming for regular USB mics.
+            let looksLikeContinuity = device.deviceType == .external
+                && (device.modelID.contains("iPhone") || device.modelID.contains("iPad"))
+            return DeviceInfo(
+                id: device.uniqueID,
+                name: device.localizedName,
+                kind: .microphone,
+                isContinuity: looksLikeContinuity
+            )
+        }
     }
 
-    /// Observe hot-plug. Callback fires on main queue with the refreshed catalog.
-    /// Returns a token; pass it to `stopObserving`.
+    // MARK: - Observation
+
+    /// Internal observer set tracked per returned token, so a single
+    /// `stopObserving` call tears down every observer this start created.
+    private final class Subscription {
+        let observers: [NSObjectProtocol]
+        let workItemBox: WorkItemBox
+        init(observers: [NSObjectProtocol], workItemBox: WorkItemBox) {
+            self.observers = observers
+            self.workItemBox = workItemBox
+        }
+    }
+
+    /// Holds the pending debounce work item. Confined to the main queue (all
+    /// reads/writes happen inside `DispatchQueue.main`), hence `@unchecked`.
+    private final class WorkItemBox: @unchecked Sendable {
+        var pending: DispatchWorkItem?
+    }
+
+    private let lock = NSLock()
+    private var subscriptions: [ObjectIdentifier: Subscription] = [:]
+
+    /// Observe hot-plug. Callback fires on main queue with the refreshed catalog,
+    /// debounced/coalesced within ~300ms. Returns a token; pass it to `stopObserving`.
     @discardableResult
     func startObserving(_ onChange: @escaping @Sendable (Catalog) -> Void) -> NSObjectProtocol {
-        // TODO(agent): subscribe to AVCaptureDevice
-        // .wasConnectedNotification / .wasDisconnectedNotification, debounce,
-        // rebuild Catalog(cameras:microphones:), dispatch to main.
-        // Placeholder token so the package compiles:
-        NotificationCenter.default.addObserver(
-            forName: .init("VideoLoom.DeviceCatalog.noop"),
+        let box = WorkItemBox()
+
+        // Coalesce bursts of connect/disconnect events into one rebuild.
+        let schedule: @Sendable () -> Void = {
+            DispatchQueue.main.async {
+                box.pending?.cancel()
+                let work = DispatchWorkItem {
+                    let catalog = Catalog(
+                        cameras: DeviceCatalog.cameras(),
+                        microphones: DeviceCatalog.microphones()
+                    )
+                    onChange(catalog)
+                }
+                box.pending = work
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: work)
+            }
+        }
+
+        let center = NotificationCenter.default
+        let connected = center.addObserver(
+            forName: AVCaptureDevice.wasConnectedNotification,
             object: nil, queue: nil
-        ) { _ in }
+        ) { _ in schedule() }
+        let disconnected = center.addObserver(
+            forName: AVCaptureDevice.wasDisconnectedNotification,
+            object: nil, queue: nil
+        ) { _ in schedule() }
+
+        let subscription = Subscription(
+            observers: [connected, disconnected],
+            workItemBox: box
+        )
+        // The subscription instance doubles as the token: ObjectIdentifier keys
+        // the internal registry, and it conforms to NSObjectProtocol via NSObject.
+        let token = Token(subscription: subscription)
+        lock.lock()
+        subscriptions[ObjectIdentifier(token)] = subscription
+        lock.unlock()
+        return token
     }
 
     func stopObserving(_ token: NSObjectProtocol) {
-        NotificationCenter.default.removeObserver(token)
+        lock.lock()
+        let subscription = subscriptions.removeValue(forKey: ObjectIdentifier(token))
+        lock.unlock()
+
+        guard let subscription else { return }
+        for observer in subscription.observers {
+            NotificationCenter.default.removeObserver(observer)
+        }
+        DispatchQueue.main.async {
+            subscription.workItemBox.pending?.cancel()
+            subscription.workItemBox.pending = nil
+        }
+    }
+
+    /// Opaque token returned to callers; retains its `Subscription` and keys the
+    /// internal registry by identity.
+    private final class Token: NSObject {
+        let subscription: Subscription
+        init(subscription: Subscription) { self.subscription = subscription }
     }
 }

@@ -25,6 +25,9 @@ final class MovieWriter: @unchecked Sendable {
     let outputURL: URL
     private let writer: AVAssetWriter
     private let videoInput: AVAssetWriterInput
+    /// Used for the composited-frame path (camera bubble burned in); the no-
+    /// camera path appends `CMSampleBuffer`s straight from screen capture.
+    private let pixelAdaptor: AVAssetWriterInputPixelBufferAdaptor
     private let queue = DispatchQueue(label: "com.auralink.recorder.writer")
 
     private var sessionStarted = false
@@ -55,34 +58,60 @@ final class MovieWriter: @unchecked Sendable {
         input.expectsMediaDataInRealTime = true
         self.videoInput = input
 
+        let adaptorAttributes: [String: Any] = [
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+            kCVPixelBufferWidthKey as String: width,
+            kCVPixelBufferHeightKey as String: height
+        ]
+        self.pixelAdaptor = AVAssetWriterInputPixelBufferAdaptor(
+            assetWriterInput: input,
+            sourcePixelBufferAttributes: adaptorAttributes
+        )
+
         guard writer.canAdd(input) else { throw WriterError.cannotAddVideoInput }
         writer.add(input)
     }
 
-    /// Append one screen-capture video sample buffer. Safe to call from the
-    /// capture queue. Starts the writing session lazily on the first frame.
+    /// Append one screen-capture video sample buffer (no-camera path). Safe to
+    /// call from the capture queue. Starts the session lazily on the first frame.
     func appendVideo(_ sampleBuffer: CMSampleBuffer) {
         queue.async { [self] in
             guard CMSampleBufferDataIsReady(sampleBuffer),
                   CMSampleBufferGetImageBuffer(sampleBuffer) != nil else { return }
-
             let pts = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
-
-            if !sessionStarted {
-                guard writer.startWriting() else { return }
-                writer.startSession(atSourceTime: pts)
-                sessionStarted = true
-                firstPTS = pts
-            }
-
-            guard videoInput.isReadyForMoreMediaData else { return }
+            guard startSessionIfNeeded(at: pts), videoInput.isReadyForMoreMediaData else { return }
             videoInput.append(sampleBuffer)
-            lastPTS = pts
+            recordProgress(at: pts)
+        }
+    }
 
-            if firstPTS.isValid {
-                let elapsed = CMTimeGetSeconds(CMTimeSubtract(pts, firstPTS))
-                onProgress?(elapsed)
-            }
+    /// Append a composited frame (screen + circular camera bubble). Used when a
+    /// camera is configured. `pts` must come from the screen frame so the video
+    /// timeline stays driven by the screen clock.
+    func appendComposited(_ pixelBuffer: CVPixelBuffer, pts: CMTime) {
+        queue.async { [self] in
+            guard startSessionIfNeeded(at: pts), videoInput.isReadyForMoreMediaData else { return }
+            pixelAdaptor.append(pixelBuffer, withPresentationTime: pts)
+            recordProgress(at: pts)
+        }
+    }
+
+    /// Lazily begin the writing session on the first frame. Must run on `queue`.
+    private func startSessionIfNeeded(at pts: CMTime) -> Bool {
+        if !sessionStarted {
+            guard writer.startWriting() else { return false }
+            writer.startSession(atSourceTime: pts)
+            sessionStarted = true
+            firstPTS = pts
+        }
+        return true
+    }
+
+    /// Track the latest PTS and report elapsed time. Must run on `queue`.
+    private func recordProgress(at pts: CMTime) {
+        lastPTS = pts
+        if firstPTS.isValid {
+            onProgress?(CMTimeGetSeconds(CMTimeSubtract(pts, firstPTS)))
         }
     }
 
