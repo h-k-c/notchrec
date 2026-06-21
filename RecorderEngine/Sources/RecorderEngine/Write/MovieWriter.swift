@@ -28,6 +28,10 @@ final class MovieWriter: @unchecked Sendable {
     /// Used for the composited-frame path (camera bubble burned in); the no-
     /// camera path appends `CMSampleBuffer`s straight from screen capture.
     private let pixelAdaptor: AVAssetWriterInputPixelBufferAdaptor
+    /// Optional audio tracks. Mic and system audio are kept as separate tracks
+    /// (no real-time mixing in v1); both are preserved losslessly.
+    private let micInput: AVAssetWriterInput?
+    private let systemAudioInput: AVAssetWriterInput?
     private let queue = DispatchQueue(label: "com.auralink.recorder.writer")
 
     private var sessionStarted = false
@@ -38,7 +42,15 @@ final class MovieWriter: @unchecked Sendable {
     /// is appended. Optional — the engine uses it to drive duration events.
     var onProgress: (@Sendable (TimeInterval) -> Void)?
 
-    init(outputURL: URL, width: Int, height: Int, codec: VideoCodec, fps: Int) throws {
+    init(
+        outputURL: URL,
+        width: Int,
+        height: Int,
+        codec: VideoCodec,
+        fps: Int,
+        microphoneEnabled: Bool = false,
+        systemAudioEnabled: Bool = false
+    ) throws {
         self.outputURL = outputURL
 
         try? FileManager.default.removeItem(at: outputURL)
@@ -70,6 +82,24 @@ final class MovieWriter: @unchecked Sendable {
 
         guard writer.canAdd(input) else { throw WriterError.cannotAddVideoInput }
         writer.add(input)
+
+        // Audio tracks (AAC). The encoder resamples whatever PCM the sources
+        // deliver (mic 44.1/48k, system 48k) to this target format.
+        func makeAudioInput() -> AVAssetWriterInput? {
+            let settings: [String: Any] = [
+                AVFormatIDKey: kAudioFormatMPEG4AAC,
+                AVSampleRateKey: 48_000,
+                AVNumberOfChannelsKey: 2,
+                AVEncoderBitRateKey: 128_000
+            ]
+            let audioInput = AVAssetWriterInput(mediaType: .audio, outputSettings: settings)
+            audioInput.expectsMediaDataInRealTime = true
+            guard writer.canAdd(audioInput) else { return nil }
+            writer.add(audioInput)
+            return audioInput
+        }
+        self.micInput = microphoneEnabled ? makeAudioInput() : nil
+        self.systemAudioInput = systemAudioEnabled ? makeAudioInput() : nil
     }
 
     /// Append one screen-capture video sample buffer (no-camera path). Safe to
@@ -93,6 +123,28 @@ final class MovieWriter: @unchecked Sendable {
             guard startSessionIfNeeded(at: pts), videoInput.isReadyForMoreMediaData else { return }
             pixelAdaptor.append(pixelBuffer, withPresentationTime: pts)
             recordProgress(at: pts)
+        }
+    }
+
+    /// Append a microphone PCM sample buffer. Audio never starts the session
+    /// (video drives the timeline); buffers before the first video frame are
+    /// dropped.
+    func appendMicAudio(_ sampleBuffer: CMSampleBuffer) {
+        appendAudio(sampleBuffer, to: micInput)
+    }
+
+    /// Append a system/desktop-audio PCM sample buffer.
+    func appendSystemAudio(_ sampleBuffer: CMSampleBuffer) {
+        appendAudio(sampleBuffer, to: systemAudioInput)
+    }
+
+    private func appendAudio(_ sampleBuffer: CMSampleBuffer, to input: AVAssetWriterInput?) {
+        guard let input else { return }
+        queue.async { [self] in
+            guard sessionStarted,
+                  CMSampleBufferDataIsReady(sampleBuffer),
+                  input.isReadyForMoreMediaData else { return }
+            input.append(sampleBuffer)
         }
     }
 
@@ -134,6 +186,8 @@ final class MovieWriter: @unchecked Sendable {
                     writer.endSession(atSourceTime: endTime)
                 }
                 videoInput.markAsFinished()
+                micInput?.markAsFinished()
+                systemAudioInput?.markAsFinished()
                 writer.finishWriting {
                     if self.writer.status == .completed {
                         continuation.resume(returning: self.outputURL)

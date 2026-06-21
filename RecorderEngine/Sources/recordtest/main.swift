@@ -11,6 +11,8 @@ import RecorderEngine
 let arguments = CommandLine.arguments
 let positional = arguments.dropFirst().filter { !$0.hasPrefix("--") }
 let useCamera = arguments.contains("--camera")
+let useMic = arguments.contains("--mic")
+let useSystemAudio = arguments.contains("--sysaudio")
 let seconds = Double(positional.first ?? "") ?? 5.0
 let outputDir: URL = {
     if positional.count > 1 {
@@ -50,6 +52,20 @@ func run() async {
         }
     }
 
+    var selectedMic: DeviceInfo?
+    if useMic {
+        selectedMic = engine.availableMicrophones().first
+        if let mic = selectedMic {
+            print("Microphone: \(mic.name)")
+        } else {
+            print("⚠️ --mic requested but no microphone found; recording without mic")
+        }
+    }
+
+    if useSystemAudio {
+        print("System audio: capturing desktop audio")
+    }
+
     let config = RecordingConfig(
         source: .mainDisplay,
         fps: 30,
@@ -58,7 +74,9 @@ func run() async {
         showsCursor: true,
         outputDirectory: outputDir,
         camera: selectedCamera,
-        cameraBubble: BubbleLayout(corner: .bottomRight, diameterRatio: 0.18, marginRatio: 0.03)
+        cameraBubble: BubbleLayout(corner: .bottomRight, diameterRatio: 0.18, marginRatio: 0.03),
+        microphone: selectedMic,
+        captureSystemAudio: useSystemAudio
     )
 
     do {

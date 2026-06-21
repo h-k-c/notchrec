@@ -29,6 +29,12 @@ public struct RecordingConfig: Sendable {
     public var camera: DeviceInfo?
     public var cameraBubble: BubbleLayout
 
+    // P3: audio. Mic and system audio are written as independent tracks.
+    /// `nil` = no microphone track.
+    public var microphone: DeviceInfo?
+    /// Capture system/desktop audio via ScreenCaptureKit.
+    public var captureSystemAudio: Bool
+
     public init(
         source: CaptureSource = .mainDisplay,
         fps: Int = 30,
@@ -37,7 +43,9 @@ public struct RecordingConfig: Sendable {
         showsCursor: Bool = true,
         outputDirectory: URL = FileManager.default.temporaryDirectory,
         camera: DeviceInfo? = nil,
-        cameraBubble: BubbleLayout = BubbleLayout()
+        cameraBubble: BubbleLayout = BubbleLayout(),
+        microphone: DeviceInfo? = nil,
+        captureSystemAudio: Bool = false
     ) {
         self.source = source
         self.fps = fps
@@ -47,6 +55,8 @@ public struct RecordingConfig: Sendable {
         self.outputDirectory = outputDirectory
         self.camera = camera
         self.cameraBubble = cameraBubble
+        self.microphone = microphone
+        self.captureSystemAudio = captureSystemAudio
     }
 
     /// Builds a timestamped output URL like `VideoLoom-20260621-143000.mp4`.

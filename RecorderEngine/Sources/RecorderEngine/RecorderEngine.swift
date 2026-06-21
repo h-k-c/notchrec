@@ -13,6 +13,7 @@ public actor RecorderEngine {
 
     private var capturer: ScreenCapturer?
     private var cameraCapturer: CameraCapturer?
+    private var audioCapturer: AudioCapturer?
     private var writer: MovieWriter?
     private var outputURL: URL?
     private var durationTicker: Task<Void, Never>?
@@ -86,7 +87,9 @@ public actor RecorderEngine {
             )
             let url = config.makeOutputURL()
             let writer = try MovieWriter(
-                outputURL: url, width: w, height: h, codec: config.codec, fps: config.fps
+                outputURL: url, width: w, height: h, codec: config.codec, fps: config.fps,
+                microphoneEnabled: config.microphone != nil,
+                systemAudioEnabled: config.captureSystemAudio
             )
 
             // Optional camera-bubble pipeline. When a camera is configured we
@@ -112,8 +115,18 @@ public actor RecorderEngine {
                 camera = cameraCapturer
             }
 
+            // Microphone track (P3). Independent of the screen/camera path.
+            var mic: AudioCapturer?
+            if config.microphone != nil {
+                let micCapturer = AudioCapturer { [writer] sampleBuffer in
+                    writer.appendMicAudio(sampleBuffer)
+                }
+                try micCapturer.start(deviceID: config.microphone?.id)
+                mic = micCapturer
+            }
+
             let bubble = config.cameraBubble
-            let capturer = ScreenCapturer { [writer, compositor, relay, bubble] sampleBuffer in
+            let onSample: @Sendable (CMSampleBuffer) -> Void = { [writer, compositor, relay, bubble] sampleBuffer in
                 if let compositor, let relay {
                     guard let screen = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
                     let pts = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
@@ -126,18 +139,25 @@ public actor RecorderEngine {
                     writer.appendVideo(sampleBuffer)
                 }
             }
+            var onAudioSample: (@Sendable (CMSampleBuffer) -> Void)?
+            if config.captureSystemAudio {
+                onAudioSample = { [writer] sampleBuffer in writer.appendSystemAudio(sampleBuffer) }
+            }
+            let capturer = ScreenCapturer(onSample: onSample, onAudioSample: onAudioSample)
 
             try await capturer.start(
                 displayID: displayID,
                 fps: config.fps,
                 resolution: config.resolution,
                 showsCursor: config.showsCursor,
+                captureSystemAudio: config.captureSystemAudio,
                 onError: { [weak self] error in
                     Task { await self?.handleStreamError(error) }
                 }
             )
 
             self.writer = writer
+            self.audioCapturer = mic
             self.capturer = capturer
             self.cameraCapturer = camera
             self.outputURL = url
@@ -165,6 +185,7 @@ public actor RecorderEngine {
         durationTicker?.cancel()
         durationTicker = nil
         cameraCapturer?.stop()
+        audioCapturer?.stop()
 
         do {
             try await capturer?.stop()
@@ -201,6 +222,7 @@ public actor RecorderEngine {
         durationTicker?.cancel()
         durationTicker = nil
         cameraCapturer?.stop()
+        audioCapturer?.stop()
         try? await capturer?.stop()
         if let writer { _ = try? await writer.finish() }
         await teardown()
@@ -222,6 +244,7 @@ public actor RecorderEngine {
     private func teardown() async {
         capturer = nil
         cameraCapturer = nil
+        audioCapturer = nil
         writer = nil
         outputURL = nil
         durationTicker?.cancel()

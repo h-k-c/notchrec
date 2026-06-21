@@ -25,13 +25,20 @@ final class ScreenCapturer: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
 
     private var stream: SCStream?
     private let sampleQueue = DispatchQueue(label: "com.auralink.recorder.capture")
+    private let audioQueue = DispatchQueue(label: "com.auralink.recorder.capture.audio")
     private let onSample: @Sendable (CMSampleBuffer) -> Void
+    /// System/desktop audio sink (P3). `nil` = system audio not captured.
+    private let onAudioSample: (@Sendable (CMSampleBuffer) -> Void)?
     private var onStreamError: (@Sendable (Error) -> Void)?
     /// Touched only on `sampleQueue` (serial), so a plain Bool is safe.
     private var hasSeededFirstFrame = false
 
-    init(onSample: @escaping @Sendable (CMSampleBuffer) -> Void) {
+    init(
+        onSample: @escaping @Sendable (CMSampleBuffer) -> Void,
+        onAudioSample: (@Sendable (CMSampleBuffer) -> Void)? = nil
+    ) {
         self.onSample = onSample
+        self.onAudioSample = onAudioSample
     }
 
     /// Computes output dimensions for a display under the given resolution policy.
@@ -65,6 +72,7 @@ final class ScreenCapturer: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
         fps: Int,
         resolution: ResolutionPolicy,
         showsCursor: Bool,
+        captureSystemAudio: Bool = false,
         onError: @escaping @Sendable (Error) -> Void
     ) async throws {
         self.onStreamError = onError
@@ -89,9 +97,15 @@ final class ScreenCapturer: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
         config.pixelFormat = kCVPixelFormatType_32BGRA
         config.showsCursor = showsCursor
         config.queueDepth = 6
+        if captureSystemAudio {
+            config.capturesAudio = true
+        }
 
         let stream = SCStream(filter: filter, configuration: config, delegate: self)
         try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: sampleQueue)
+        if captureSystemAudio {
+            try stream.addStreamOutput(self, type: .audio, sampleHandlerQueue: audioQueue)
+        }
         try await stream.startCapture()
         self.stream = stream
     }
@@ -109,6 +123,13 @@ final class ScreenCapturer: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
         didOutputSampleBuffer sampleBuffer: CMSampleBuffer,
         of type: SCStreamOutputType
     ) {
+        // System/desktop audio (delivered on `audioQueue`).
+        if type == .audio {
+            guard sampleBuffer.isValid, CMSampleBufferDataIsReady(sampleBuffer) else { return }
+            onAudioSample?(sampleBuffer)
+            return
+        }
+
         guard type == .screen, sampleBuffer.isValid,
               CMSampleBufferGetImageBuffer(sampleBuffer) != nil else { return }
 
