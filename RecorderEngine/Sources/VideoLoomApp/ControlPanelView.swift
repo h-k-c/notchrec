@@ -2,31 +2,20 @@ import AppKit
 import RecorderEngine
 import SwiftUI
 
-/// The menu-bar popover: pick a source, toggle camera/audio, start/stop.
-/// Loom-inspired layout — capture-mode tiles, grouped device rows, a prominent
-/// record button.
+/// The menu-bar popover. Entirely tile/chip based over frosted glass — no
+/// dropdowns, no switches, no title chrome.
 struct ControlPanelView: View {
     @ObservedObject var model: RecorderViewModel
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.gap) {
-            header
             captureModeTiles
-            sourceDetail
-            devicesCard
+            sourceTarget
+            captureToggleTiles
+            deviceChips
 
             recordButton
-
-            if model.isRecording {
-                recordingStatus
-            } else if let output = model.lastOutput {
-                lastOutputRow(output)
-            }
-
-            if let error = model.errorMessage {
-                errorRow(error)
-            }
-
+            statusRow
             footer
         }
         .padding(Theme.inset)
@@ -34,50 +23,21 @@ struct ControlPanelView: View {
         .task { await model.refreshSources() }
     }
 
-    // MARK: - Header
-
-    private var header: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "record.circle.fill")
-                .foregroundStyle(.red)
-                .font(.title3)
-            Text("VideoLoom")
-                .font(.headline)
-            Spacer()
-            if model.isRecording {
-                recordingPill
-            }
-        }
-    }
-
-    private var recordingPill: some View {
-        HStack(spacing: 5) {
-            Circle().fill(.red).frame(width: 7, height: 7)
-            Text(formattedElapsed)
-                .font(.system(.caption, design: .monospaced))
-                .fontWeight(.medium)
-        }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 3)
-        .background(Capsule().fill(Color.red.opacity(0.12)))
-    }
-
-    // MARK: - Capture mode
+    // MARK: - Capture mode (Screen / Window / App)
 
     private var captureModeTiles: some View {
         HStack(spacing: 8) {
             ForEach(SourceKind.allCases) { kind in
-                CaptureModeTile(
+                GlassTile(
                     icon: icon(for: kind),
                     title: kind.label,
-                    isSelected: model.sourceKind == kind
+                    isActive: model.sourceKind == kind,
+                    disabled: model.isRecording
                 ) {
                     model.sourceKind = kind
                 }
             }
         }
-        .disabled(model.isRecording)
-        .opacity(model.isRecording ? 0.5 : 1)
     }
 
     private func icon(for kind: SourceKind) -> String {
@@ -88,89 +48,111 @@ struct ControlPanelView: View {
         }
     }
 
-    // MARK: - Source detail (contextual picker under the tiles)
+    // MARK: - Source target (which display / window / app)
 
     @ViewBuilder
-    private var sourceDetail: some View {
+    private var sourceTarget: some View {
         switch model.sourceKind {
         case .display:
             if model.displays.count > 1 {
-                detailPicker("Display", selection: $model.selectedDisplayID) {
+                VStack(spacing: 8) {
                     ForEach(model.displays) { display in
-                        Text("\(display.name) · \(display.width)×\(display.height)")
-                            .tag(Optional(display.id))
+                        GlassChip(
+                            title: "\(display.name) · \(display.width)×\(display.height)",
+                            isSelected: model.selectedDisplayID == display.id,
+                            disabled: model.isRecording
+                        ) {
+                            model.selectedDisplayID = display.id
+                        }
                     }
                 }
             }
         case .window:
-            detailPicker("Window", selection: $model.selectedWindowID) {
-                ForEach(model.windows) { window in
-                    Text(windowLabel(window)).tag(Optional(window.id))
-                }
-            }
-            .disabled(model.windows.isEmpty)
+            ChipGrid(
+                items: model.windows,
+                title: windowLabel,
+                isSelected: { model.selectedWindowID == $0.id },
+                select: { model.selectedWindowID = $0.id },
+                disabled: model.isRecording
+            )
         case .application:
-            detailPicker("Application", selection: $model.selectedAppBundleID) {
-                ForEach(model.applications) { app in
-                    Text("\(app.name) (\(app.windowCount))").tag(Optional(app.id))
-                }
-            }
-            .disabled(model.applications.isEmpty)
+            ChipGrid(
+                items: model.applications,
+                title: { "\($0.name) (\($0.windowCount))" },
+                isSelected: { model.selectedAppBundleID == $0.id },
+                select: { model.selectedAppBundleID = $0.id },
+                disabled: model.isRecording
+            )
         }
-    }
-
-    private func detailPicker<T: Hashable, Content: View>(
-        _ label: String,
-        selection: Binding<T>,
-        @ViewBuilder content: () -> Content
-    ) -> some View {
-        Picker(label, selection: selection, content: content)
-            .labelsHidden()
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .disabled(model.isRecording)
     }
 
     private func windowLabel(_ window: WindowInfo) -> String {
         let title = window.title.isEmpty ? "Untitled" : window.title
-        return window.appName.isEmpty ? title : "\(window.appName): \(title)"
+        return window.appName.isEmpty ? title : "\(window.appName) · \(title)"
     }
 
-    // MARK: - Devices
+    // MARK: - Capture toggles (Camera / Microphone / System audio)
 
-    private var devicesCard: some View {
-        VStack(spacing: 10) {
-            DeviceToggleRow(
+    private var captureToggleTiles: some View {
+        HStack(spacing: 8) {
+            GlassTile(
                 icon: "web.camera",
-                title: "Camera bubble",
-                isOn: $model.cameraEnabled,
-                devices: model.cameras,
-                selection: $model.selectedCameraID,
+                title: "Camera",
+                isActive: model.cameraEnabled,
                 disabled: model.isRecording || model.cameras.isEmpty
-            )
-            Divider()
-            DeviceToggleRow(
+            ) {
+                model.cameraEnabled.toggle()
+            }
+            GlassTile(
                 icon: "mic",
-                title: "Microphone",
-                isOn: $model.micEnabled,
-                devices: model.microphones,
-                selection: $model.selectedMicID,
+                title: "Mic",
+                isActive: model.micEnabled,
                 disabled: model.isRecording || model.microphones.isEmpty
-            )
-            Divider()
-            Toggle(isOn: $model.systemAudioEnabled) {
-                Label {
-                    Text("System audio")
-                } icon: {
-                    Image(systemName: "speaker.wave.2")
-                        .foregroundStyle(model.systemAudioEnabled ? Color.accentColor : .secondary)
-                        .frame(width: 18)
+            ) {
+                model.micEnabled.toggle()
+            }
+            GlassTile(
+                icon: "speaker.wave.2",
+                title: "System",
+                isActive: model.systemAudioEnabled,
+                disabled: model.isRecording
+            ) {
+                model.systemAudioEnabled.toggle()
+            }
+        }
+    }
+
+    /// Device choosers shown only when their capture is on.
+    @ViewBuilder
+    private var deviceChips: some View {
+        if model.cameraEnabled, model.cameras.count > 1 {
+            chipColumn(model.cameras, selection: model.selectedCameraID) {
+                model.selectedCameraID = $0
+            }
+        }
+        if model.micEnabled, model.microphones.count > 1 {
+            chipColumn(model.microphones, selection: model.selectedMicID) {
+                model.selectedMicID = $0
+            }
+        }
+    }
+
+    private func chipColumn(
+        _ devices: [DeviceInfo],
+        selection: String?,
+        select: @escaping (String) -> Void
+    ) -> some View {
+        VStack(spacing: 8) {
+            ForEach(devices) { device in
+                GlassChip(
+                    title: device.name,
+                    isSelected: selection == device.id,
+                    disabled: model.isRecording
+                ) {
+                    select(device.id)
                 }
             }
-            .toggleStyle(.switch)
-            .controlSize(.small)
-            .disabled(model.isRecording)
         }
-        .card()
     }
 
     // MARK: - Record button & status
@@ -180,9 +162,14 @@ struct ControlPanelView: View {
             HStack(spacing: 8) {
                 Image(systemName: model.isRecording ? "stop.fill" : "record.circle.fill")
                 Text(recordButtonTitle).fontWeight(.semibold)
+                if model.isRecording {
+                    Text(formattedElapsed)
+                        .font(.system(.body, design: .monospaced))
+                        .opacity(0.9)
+                }
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 4)
+            .padding(.vertical, 5)
         }
         .controlSize(.large)
         .buttonStyle(.borderedProminent)
@@ -194,7 +181,7 @@ struct ControlPanelView: View {
         switch model.state {
         case .preparing: return "Starting…"
         case .stopping: return "Stopping…"
-        case .recording: return "Stop Recording"
+        case .recording: return "Stop"
         default: return "Start Recording"
         }
     }
@@ -205,46 +192,35 @@ struct ControlPanelView: View {
         return false
     }
 
-    private var recordingStatus: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "dot.radiowaves.left.and.right")
-                .foregroundStyle(.red)
-            Text("Recording \(formattedElapsed)")
-                .font(.callout)
-                .foregroundStyle(.secondary)
-            Spacer()
-        }
-    }
-
     private var formattedElapsed: String {
         let total = Int(model.elapsed)
         return String(format: "%02d:%02d", total / 60, total % 60)
     }
 
-    private func lastOutputRow(_ url: URL) -> some View {
-        HStack(spacing: 6) {
-            Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-            Text(url.lastPathComponent)
-                .font(.caption)
-                .lineLimit(1)
-                .truncationMode(.middle)
-            Spacer()
-            Button("Reveal") {
-                NSWorkspace.shared.activateFileViewerSelecting([url])
+    @ViewBuilder
+    private var statusRow: some View {
+        if let error = model.errorMessage {
+            HStack(alignment: .top, spacing: 6) {
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                Text(error)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .buttonStyle(.link)
-            .font(.caption)
-        }
-    }
-
-    private func errorRow(_ message: String) -> some View {
-        HStack(alignment: .top, spacing: 6) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .foregroundStyle(.orange)
-            Text(message)
+        } else if !model.isRecording, let output = model.lastOutput {
+            HStack(spacing: 6) {
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                Text(output.lastPathComponent)
+                    .font(.caption)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Spacer()
+                Button("Reveal") {
+                    NSWorkspace.shared.activateFileViewerSelecting([output])
+                }
+                .buttonStyle(.link)
                 .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 
@@ -267,6 +243,5 @@ struct ControlPanelView: View {
             .foregroundStyle(.secondary)
         }
         .font(.callout)
-        .padding(.top, 2)
     }
 }
