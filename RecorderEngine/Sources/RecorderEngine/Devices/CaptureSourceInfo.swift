@@ -1,5 +1,24 @@
 import CoreGraphics
 
+/// A capturable display. Build a `CaptureSource.display(displayID:)` from `id`.
+public struct DisplayInfo: Sendable, Identifiable, Equatable {
+    public let id: CGDirectDisplayID
+    /// Friendly label, e.g. "Main Display" or "Display 2".
+    public let name: String
+    /// Point dimensions of the display.
+    public let width: Int
+    public let height: Int
+    public let isMain: Bool
+
+    public init(id: CGDirectDisplayID, name: String, width: Int, height: Int, isMain: Bool) {
+        self.id = id
+        self.name = name
+        self.width = width
+        self.height = height
+        self.isMain = isMain
+    }
+}
+
 /// A capturable on-screen window, surfaced for source pickers (settings window,
 /// the PingIsland card). Build a `CaptureSource.window(windowID:)` from `id`.
 public struct WindowInfo: Sendable, Identifiable, Equatable {

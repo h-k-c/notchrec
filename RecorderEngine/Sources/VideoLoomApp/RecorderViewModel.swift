@@ -34,6 +34,7 @@ final class RecorderViewModel: ObservableObject {
     @Published private(set) var errorMessage: String?
 
     // Available sources / devices (refreshed when the panel opens).
+    @Published private(set) var displays: [DisplayInfo] = []
     @Published private(set) var windows: [WindowInfo] = []
     @Published private(set) var applications: [AppInfo] = []
     @Published private(set) var cameras: [DeviceInfo] = []
@@ -41,6 +42,7 @@ final class RecorderViewModel: ObservableObject {
 
     // User selections.
     @Published var sourceKind: SourceKind = .display
+    @Published var selectedDisplayID: CGDirectDisplayID?
     @Published var selectedWindowID: CGWindowID?
     @Published var selectedAppBundleID: String?
 
@@ -109,12 +111,16 @@ final class RecorderViewModel: ObservableObject {
         if selectedMicID == nil { selectedMicID = microphones.first?.id }
 
         do {
+            displays = try await engine.availableDisplays()
             windows = try await engine.availableWindows()
             applications = try await engine.availableApplications()
+            if selectedDisplayID == nil {
+                selectedDisplayID = displays.first(where: { $0.isMain })?.id ?? displays.first?.id
+            }
             if selectedWindowID == nil { selectedWindowID = windows.first?.id }
             if selectedAppBundleID == nil { selectedAppBundleID = applications.first?.id }
         } catch {
-            errorMessage = "Couldn't list windows: \(error.localizedDescription)"
+            errorMessage = "Couldn't list sources: \(error.localizedDescription)"
         }
     }
 
@@ -165,6 +171,7 @@ final class RecorderViewModel: ObservableObject {
     private func resolveSelectedSource() -> CaptureSource? {
         switch sourceKind {
         case .display:
+            if let id = selectedDisplayID { return .display(displayID: id) }
             return .mainDisplay
         case .window:
             guard let id = selectedWindowID else { return nil }

@@ -90,6 +90,16 @@ final class CameraCapturer: NSObject, @unchecked Sendable {
                 throw CameraError.cannotAddOutput
             }
             session.addOutput(output)
+
+            // Record the true (un-mirrored) image. AVFoundation may mirror the
+            // front camera by default, which makes text/faces read backwards in
+            // the file; force it off so the recording matches reality.
+            if let connection = output.connection(with: .video),
+               connection.isVideoMirroringSupported {
+                connection.automaticallyAdjustsVideoMirroring = false
+                connection.isVideoMirrored = false
+            }
+
             session.commitConfiguration()
 
             observeDisconnect(of: device)

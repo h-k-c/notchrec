@@ -34,6 +34,11 @@ public actor RecorderEngine {
         DeviceCatalog.microphones()
     }
 
+    /// Capturable displays (P4), main display first.
+    public nonisolated func availableDisplays() async throws -> [DisplayInfo] {
+        try await SourceCatalog.displays()
+    }
+
     /// On-screen windows that can be captured (P4), largest/most-relevant first.
     public nonisolated func availableWindows() async throws -> [WindowInfo] {
         try await SourceCatalog.windows()

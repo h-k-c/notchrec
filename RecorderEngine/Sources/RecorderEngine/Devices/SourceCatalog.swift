@@ -21,6 +21,33 @@ enum SourceCatalog {
             .map(makeWindowInfo)
     }
 
+    /// Capturable displays, main display first.
+    static func displays() async throws -> [DisplayInfo] {
+        let content = try await SCShareableContent.excludingDesktopWindows(
+            false, onScreenWindowsOnly: false
+        )
+        let mainID = CGMainDisplayID()
+        var secondaryIndex = 1
+        let infos: [DisplayInfo] = content.displays.map { display in
+            let isMain = display.displayID == mainID
+            let name: String
+            if isMain {
+                name = "Main Display"
+            } else {
+                secondaryIndex += 1
+                name = "Display \(secondaryIndex)"
+            }
+            return DisplayInfo(
+                id: display.displayID,
+                name: name,
+                width: display.width,
+                height: display.height,
+                isMain: isMain
+            )
+        }
+        return infos.sorted { lhs, rhs in lhs.isMain && !rhs.isMain }
+    }
+
     /// Applications that currently own at least one on-screen window,
     /// sorted by name. `windowCount` = number of such windows.
     static func applications() async throws -> [AppInfo] {
