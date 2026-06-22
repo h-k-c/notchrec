@@ -17,6 +17,9 @@ public actor RecorderEngine {
     private var writer: MovieWriter?
     private var outputURL: URL?
     private var durationTicker: Task<Void, Never>?
+    private var diskMonitor: Task<Void, Never>?
+    /// So the `.lowDiskSpace` warning is emitted once, not every poll.
+    private var lowDiskWarned = false
 
     private var eventContinuations: [UUID: AsyncStream<RecorderEvent>.Continuation] = [:]
 
@@ -170,6 +173,7 @@ public actor RecorderEngine {
             self.outputURL = url
 
             startDurationTicker()
+            startDiskMonitor()
             setState(.recording)
         } catch {
             await teardown()
@@ -237,6 +241,33 @@ public actor RecorderEngine {
         emit(.failed(message))
     }
 
+    /// Poll free disk space every 5s while recording. Warn once at the 2 GB
+    /// threshold; below the 500 MB floor, auto-stop so the (fragmented, playable)
+    /// file is finalized before a full disk can fail a write.
+    private func startDiskMonitor() {
+        lowDiskWarned = false
+        diskMonitor = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 5_000_000_000)
+                if Task.isCancelled { break }
+                guard let self else { break }
+                await self.checkDiskSpace()
+            }
+        }
+    }
+
+    private func checkDiskSpace() async {
+        guard state == .recording, let url = outputURL,
+              let free = DiskSpaceMonitor.availableBytes(at: url) else { return }
+        if free < DiskSpaceMonitor.criticalThreshold {
+            emit(.lowDiskSpace(bytesFree: free))
+            _ = try? await stop()          // finalize now; file is safe (fragmented)
+        } else if free < DiskSpaceMonitor.warningThreshold, !lowDiskWarned {
+            lowDiskWarned = true
+            emit(.lowDiskSpace(bytesFree: free))
+        }
+    }
+
     private func startDurationTicker() {
         durationTicker = Task { [weak self] in
             let start = Date()
@@ -256,5 +287,7 @@ public actor RecorderEngine {
         outputURL = nil
         durationTicker?.cancel()
         durationTicker = nil
+        diskMonitor?.cancel()
+        diskMonitor = nil
     }
 }

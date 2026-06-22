@@ -34,6 +34,10 @@ struct RecordingBar: View {
                 MicMeter(active: model.micEnabled)
             }
 
+            if let bytes = model.diskWarningBytes {
+                lowDiskBadge(bytes)
+            }
+
             controls
         }
         .padding(.horizontal, 12)
@@ -69,6 +73,16 @@ struct RecordingBar: View {
                 .foregroundStyle(paused ? Theme.orange : Theme.red)
         }
         .padding(.horizontal, 6)
+    }
+
+    /// Amber warning when the output volume is running low (the engine auto-stops
+    /// if it keeps dropping). Shows the remaining space in its tooltip.
+    private func lowDiskBadge(_ bytes: Int64) -> some View {
+        Image(systemName: "externaldrive.fill.badge.exclamationmark")
+            .font(.system(size: 14, weight: .semibold))
+            .foregroundStyle(Theme.orange)
+            .padding(.horizontal, 5)
+            .help("磁盘空间不足：剩余 \(bytes / 1_000_000) MB，即将自动停止")
     }
 
     private var controls: some View {

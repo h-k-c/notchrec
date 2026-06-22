@@ -105,6 +105,9 @@ func run() async {
                 FileHandle.standardError.write(Data("\n✓ finished: \(url.path)\n".utf8))
             case .failed(let message):
                 FileHandle.standardError.write(Data("\n✗ failed: \(message)\n".utf8))
+            case .lowDiskSpace(let bytesFree):
+                let mb = bytesFree / 1_000_000
+                FileHandle.standardError.write(Data("\n⚠️ low disk: \(mb) MB free\n".utf8))
             }
         }
     }

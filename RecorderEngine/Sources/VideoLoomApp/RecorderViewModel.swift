@@ -42,6 +42,10 @@ final class RecorderViewModel: ObservableObject {
     @Published private(set) var elapsed: TimeInterval = 0
     @Published private(set) var lastOutput: URL?
     @Published private(set) var errorMessage: String?
+    /// Free bytes on the output volume once it drops under the warning threshold
+    /// while recording (`nil` when fine). Drives the low-disk indicator; the
+    /// engine auto-stops if it keeps falling.
+    @Published private(set) var diskWarningBytes: Int64?
 
     /// True from the moment a recording finishes until the user dismisses the
     /// "saved" bar (drives the pill's green done state).
@@ -114,6 +118,8 @@ final class RecorderViewModel: ObservableObject {
                 case .failed(let message):
                     self.cameraPreview.hide()
                     self.errorMessage = message
+                case .lowDiskSpace(let bytesFree):
+                    self.diskWarningBytes = bytesFree
                 }
             }
         }
@@ -198,6 +204,7 @@ final class RecorderViewModel: ObservableObject {
             return
         }
         justFinished = false
+        diskWarningBytes = nil
         let microphone = micEnabled ? microphones.first(where: { $0.id == selectedMicID }) : nil
 
         // Loom-style camera: show a floating circular preview the screen recorder
