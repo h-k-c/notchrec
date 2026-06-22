@@ -16,6 +16,7 @@ struct SettingsView: View {
             outputCard
             videoCard
             bubbleCard
+            generalCard
         }
         .padding(.horizontal, 18)
         .padding(.bottom, 18)
@@ -127,6 +128,22 @@ struct SettingsView: View {
                         .tint(Theme.audio)
                 }
                 Text("录制时可将摄像头浮窗拖到屏幕任意位置。")
+                    .font(.caption2).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    // MARK: - General
+
+    private var generalCard: some View {
+        SettingsCard(title: "录制", color: Theme.screen) {
+            VStack(alignment: .leading, spacing: 6) {
+                Toggle(isOn: $model.settings.countdownEnabled) {
+                    Text("开始前 3-2-1 倒计时").font(.system(size: 13, weight: .medium))
+                }
+                .toggleStyle(.switch)
+                .tint(Theme.screen)
+                Text("全局快捷键 ⌘⇧R 可随时开始 / 停止录制。")
                     .font(.caption2).foregroundStyle(.secondary)
             }
         }

@@ -14,10 +14,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = RecorderViewModel()
 
     private lazy var island = IslandWindow(model: model)
+    private let hotKey = HotKeyCenter()
     private var cancellables = Set<AnyCancellable>()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         island.show()
+        NotificationService.requestAuthorization()
+
+        // ⌘⇧R toggles recording from anywhere.
+        hotKey.register { [weak self] in self?.model.toggleRecording() }
 
         model.$state
             .receive(on: RunLoop.main)

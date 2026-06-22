@@ -104,6 +104,7 @@ final class RecorderViewModel: ObservableObject {
     private let cameraPreview = CameraPreviewController()
     private let annotation = AnnotationOverlayController()
     private let regionSelector = RegionSelectController()
+    private let countdown = CountdownController()
     private var eventTask: Task<Void, Never>?
 
     init() {
@@ -137,6 +138,7 @@ final class RecorderViewModel: ObservableObject {
                     self.lastOutput = url
                     self.elapsed = 0
                     self.justFinished = true
+                    NotificationService.recordingSaved(url)
                 case .failed(let message):
                     self.endOverlays()
                     self.showError(message)
@@ -217,7 +219,15 @@ final class RecorderViewModel: ObservableObject {
     // MARK: - Control
 
     func toggleRecording() {
-        Task { isRecording ? await stop() : await start() }
+        if isRecording {
+            Task { await stop() }
+        } else if settings.countdownEnabled {
+            // Count down first; the numbers finish before recording starts, so
+            // they're never captured.
+            countdown.begin(from: 3) { [weak self] in Task { await self?.start() } }
+        } else {
+            Task { await start() }
+        }
     }
 
     /// Capture a still of the recorded source to the output folder, then surface

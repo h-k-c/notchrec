@@ -13,6 +13,8 @@ struct RecorderSettings: Equatable {
     var bubbleCorner: BubbleLayout.Corner
     var bubbleDiameterRatio: Double
     var bubbleMarginRatio: Double
+    /// Show a 3-2-1 countdown before recording starts.
+    var countdownEnabled: Bool
 
     // MARK: Derived engine types
 
@@ -44,7 +46,8 @@ struct RecorderSettings: Equatable {
         outputDirectory: defaultOutputDirectory,
         bubbleCorner: .bottomRight,
         bubbleDiameterRatio: 0.18,
-        bubbleMarginRatio: 0.03
+        bubbleMarginRatio: 0.03,
+        countdownEnabled: true
     )
 
     // MARK: Persistence
@@ -57,6 +60,7 @@ struct RecorderSettings: Equatable {
         static let bubbleCorner = "bubbleCorner"
         static let bubbleDiameterRatio = "bubbleDiameterRatio"
         static let bubbleMarginRatio = "bubbleMarginRatio"
+        static let countdownEnabled = "countdownEnabled"
     }
 
     static func load(from defaults: UserDefaults = .standard) -> RecorderSettings {
@@ -83,6 +87,9 @@ struct RecorderSettings: Equatable {
         if defaults.object(forKey: Key.bubbleMarginRatio) != nil {
             settings.bubbleMarginRatio = defaults.double(forKey: Key.bubbleMarginRatio)
         }
+        if defaults.object(forKey: Key.countdownEnabled) != nil {
+            settings.countdownEnabled = defaults.bool(forKey: Key.countdownEnabled)
+        }
         return settings
     }
 
@@ -94,5 +101,6 @@ struct RecorderSettings: Equatable {
         defaults.set(bubbleCorner.rawValue, forKey: Key.bubbleCorner)
         defaults.set(bubbleDiameterRatio, forKey: Key.bubbleDiameterRatio)
         defaults.set(bubbleMarginRatio, forKey: Key.bubbleMarginRatio)
+        defaults.set(countdownEnabled, forKey: Key.countdownEnabled)
     }
 }
