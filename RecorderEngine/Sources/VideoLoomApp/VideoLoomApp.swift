@@ -1,25 +1,16 @@
 import SwiftUI
 
 /// Menu-bar-only recorder. `LSUIElement` in the bundle's Info.plist keeps it out
-/// of the Dock; the UI lives entirely in the menu-bar extra plus a settings
-/// window.
+/// of the Dock. The status item and the floating control panel are managed by
+/// `AppDelegate` (AppKit) — not a SwiftUI `MenuBarExtra` — so the control surface
+/// can be a fixed-size floating window instead of an auto-resizing popover.
 @main
 struct VideoLoomApp: App {
-    @StateObject private var model = RecorderViewModel()
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     var body: some Scene {
-        MenuBarExtra {
-            ControlPanelView(model: model)
-        } label: {
-            // Filled dot while recording, hollow otherwise.
-            Image(systemName: model.isRecording
-                ? "record.circle.fill"
-                : "record.circle")
-        }
-        .menuBarExtraStyle(.window)
-
         Settings {
-            SettingsView(model: model)
+            SettingsView(model: appDelegate.model)
         }
     }
 }

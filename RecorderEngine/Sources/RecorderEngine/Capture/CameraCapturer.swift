@@ -91,13 +91,14 @@ final class CameraCapturer: NSObject, @unchecked Sendable {
             }
             session.addOutput(output)
 
-            // Record the true (un-mirrored) image. AVFoundation may mirror the
-            // front camera by default, which makes text/faces read backwards in
-            // the file; force it off so the recording matches reality.
+            // Mirror the camera like a selfie view. A face bubble is expected to
+            // read as a mirror (the way Loom / QuickTime / Photo Booth show it) —
+            // that's what feels natural to the person on camera, even though text
+            // behind them reads backwards.
             if let connection = output.connection(with: .video),
                connection.isVideoMirroringSupported {
                 connection.automaticallyAdjustsVideoMirroring = false
-                connection.isVideoMirrored = false
+                connection.isVideoMirrored = true
             }
 
             session.commitConfiguration()

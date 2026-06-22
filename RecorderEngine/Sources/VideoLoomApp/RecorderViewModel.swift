@@ -1,3 +1,4 @@
+import AppKit
 import AVFoundation
 import Combine
 import CoreGraphics
@@ -19,6 +20,15 @@ enum SourceKind: String, CaseIterable, Identifiable {
         case .application: return "Application"
         }
     }
+
+    /// Short label for the compact menu mode buttons.
+    var shortLabel: String {
+        switch self {
+        case .display: return "Screen"
+        case .window: return "Window"
+        case .application: return "App"
+        }
+    }
 }
 
 /// Main-actor bridge between the SwiftUI views and the `RecorderEngine` actor.
@@ -32,6 +42,10 @@ final class RecorderViewModel: ObservableObject {
     @Published private(set) var elapsed: TimeInterval = 0
     @Published private(set) var lastOutput: URL?
     @Published private(set) var errorMessage: String?
+
+    /// True from the moment a recording finishes until the user dismisses the
+    /// "saved" bar (drives the pill's green done state).
+    @Published var justFinished = false
 
     // Available sources / devices (refreshed when the panel opens).
     @Published private(set) var displays: [DisplayInfo] = []
@@ -63,6 +77,7 @@ final class RecorderViewModel: ObservableObject {
     }
 
     private let engine = RecorderEngine()
+    private let cameraPreview = CameraPreviewController()
     private var eventTask: Task<Void, Never>?
 
     init() {
@@ -84,6 +99,7 @@ final class RecorderViewModel: ObservableObject {
                 case .stateChanged(let newState):
                     self.state = newState
                     if case .error(let message) = newState {
+                        self.cameraPreview.hide()
                         self.errorMessage = message
                     } else if case .recording = newState {
                         self.errorMessage = nil
@@ -91,9 +107,12 @@ final class RecorderViewModel: ObservableObject {
                 case .durationUpdated(let seconds):
                     self.elapsed = seconds
                 case .finished(let url):
+                    self.cameraPreview.hide()
                     self.lastOutput = url
                     self.elapsed = 0
+                    self.justFinished = true
                 case .failed(let message):
+                    self.cameraPreview.hide()
                     self.errorMessage = message
                 }
             }
@@ -124,6 +143,49 @@ final class RecorderViewModel: ObservableObject {
         }
     }
 
+    // MARK: - Device selection (selection IS the on/off switch)
+
+    func isCameraOn(_ id: String) -> Bool { cameraEnabled && selectedCameraID == id }
+    func isMicOn(_ id: String) -> Bool { micEnabled && selectedMicID == id }
+
+    /// Tapping a camera selects it (and turns the bubble on); tapping the active
+    /// one turns it off. Only one camera at a time.
+    func selectCamera(_ id: String) {
+        if isCameraOn(id) {
+            cameraEnabled = false
+        } else {
+            selectedCameraID = id
+            cameraEnabled = true
+        }
+    }
+
+    /// Same single-select toggle semantics for the microphone.
+    func selectMic(_ id: String) {
+        if isMicOn(id) {
+            micEnabled = false
+        } else {
+            selectedMicID = id
+            micEnabled = true
+        }
+    }
+
+    /// One-tap camera on/off. Turning on picks the first camera if none chosen.
+    func toggleCamera() {
+        cameraEnabled.toggle()
+        if cameraEnabled, selectedCameraID == nil {
+            selectedCameraID = cameras.first?.id
+        }
+        vlog("toggleCamera -> cameraEnabled=\(cameraEnabled) id=\(selectedCameraID ?? "nil")")
+    }
+
+    /// One-tap microphone on/off. Turning on picks the first mic if none chosen.
+    func toggleMic() {
+        micEnabled.toggle()
+        if micEnabled, selectedMicID == nil {
+            selectedMicID = microphones.first?.id
+        }
+    }
+
     // MARK: - Control
 
     func toggleRecording() {
@@ -135,8 +197,20 @@ final class RecorderViewModel: ObservableObject {
             errorMessage = "Select something to capture first."
             return
         }
-        let camera = cameraEnabled ? cameras.first(where: { $0.id == selectedCameraID }) : nil
+        justFinished = false
         let microphone = micEnabled ? microphones.first(where: { $0.id == selectedMicID }) : nil
+
+        // Loom-style camera: show a floating circular preview the screen recorder
+        // captures naturally. The engine records the screen only — no burn-in.
+        vlog("start(): cameraEnabled=\(cameraEnabled) selectedCameraID=\(selectedCameraID ?? "nil") cameras=\(cameras.count)")
+        if cameraEnabled {
+            // Honour the configured bubble size: ratio of the screen's short edge.
+            let minEdge = (NSScreen.main?.frame.height ?? 900)
+            let diameter = max(120, min(360, minEdge * settings.bubbleDiameterRatio))
+            cameraPreview.show(deviceID: selectedCameraID,
+                               corner: settings.bubbleCorner,
+                               diameter: diameter)
+        }
 
         let config = RecordingConfig(
             source: source,
@@ -145,7 +219,7 @@ final class RecorderViewModel: ObservableObject {
             resolution: settings.resolution,
             showsCursor: true,
             outputDirectory: settings.outputDirectory,
-            camera: camera,
+            camera: nil,
             cameraBubble: settings.bubbleLayout,
             microphone: microphone,
             captureSystemAudio: systemAudioEnabled
@@ -155,11 +229,13 @@ final class RecorderViewModel: ObservableObject {
             errorMessage = nil
             try await engine.start(config)
         } catch {
+            cameraPreview.hide()
             errorMessage = error.localizedDescription
         }
     }
 
     func stop() async {
+        cameraPreview.hide()
         do {
             _ = try await engine.stop()
         } catch {

@@ -1,3 +1,4 @@
+import AppKit
 import CoreGraphics
 import Foundation
 import ScreenCaptureKit
@@ -27,15 +28,29 @@ enum SourceCatalog {
             false, onScreenWindowsOnly: false
         )
         let mainID = CGMainDisplayID()
-        var secondaryIndex = 1
+
+        // Real, user-facing names ("Built-in Retina Display", "LG UltraFine"…)
+        // come from NSScreen, matched to the SCDisplay by CG display ID.
+        let namesByID: [CGDirectDisplayID: String] = Dictionary(
+            uniqueKeysWithValues: NSScreen.screens.compactMap { screen in
+                guard let number = screen.deviceDescription[
+                    NSDeviceDescriptionKey("NSScreenNumber")
+                ] as? CGDirectDisplayID else { return nil }
+                return (number, screen.localizedName)
+            }
+        )
+
+        var fallbackIndex = 1
         let infos: [DisplayInfo] = content.displays.map { display in
             let isMain = display.displayID == mainID
             let name: String
-            if isMain {
+            if let real = namesByID[display.displayID], !real.isEmpty {
+                name = real
+            } else if isMain {
                 name = "Main Display"
             } else {
-                secondaryIndex += 1
-                name = "Display \(secondaryIndex)"
+                fallbackIndex += 1
+                name = "Display \(fallbackIndex)"
             }
             return DisplayInfo(
                 id: display.displayID,
