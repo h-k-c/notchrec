@@ -16,12 +16,6 @@ import SwiftUI
 /// `PillParts.swift` and `PillControls.swift`.
 struct ControlPanelView: View {
     @ObservedObject var model: RecorderViewModel
-    /// Called on each drag step (the window reads the live mouse position itself,
-    /// so no translation is passed) and once on release. Supplied by
-    /// `IslandWindow`; the pill owns the drag so a release is never mistaken for a
-    /// tap (the bug where moving the pill re-expanded it).
-    var onDrag: () -> Void = {}
-    var onDragEnd: () -> Void = {}
     /// Setup bar collapsed to a small orb to get out of the way. Expands on tap.
     @State private var collapsed = false
 
@@ -35,17 +29,8 @@ struct ControlPanelView: View {
                 SetupBar(model: model, collapsed: $collapsed)
             }
         }
-        .animation(.spring(response: 0.42, dampingFraction: 0.82), value: model.isRecording)
-        .animation(.easeOut(duration: 0.2), value: model.justFinished)
-        // Drag the whole pill to move its window. `minimumDistance: 6` means a
-        // stationary press still reaches the buttons/orb as a tap — only real
-        // movement starts a drag — so dragging never fires a click. Runs
-        // simultaneously so embedded controls keep working.
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 6)
-                .onChanged { _ in onDrag() }
-                .onEnded { _ in onDragEnd() }
-        )
+        .animation(Theme.morph, value: model.isRecording)
+        .animation(Theme.morph, value: model.justFinished)
         .task { await model.refreshSources() }
     }
 }

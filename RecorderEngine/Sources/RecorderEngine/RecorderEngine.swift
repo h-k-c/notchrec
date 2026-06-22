@@ -1,6 +1,9 @@
 import AVFoundation
 import CoreMedia
 import Foundation
+import ImageIO
+import ScreenCaptureKit
+import UniformTypeIdentifiers
 
 /// Public facade. Pure logic — no SwiftUI / AppKit dependency, so the menu-bar
 /// app, settings window and PingIsland plugin can all drive the same engine.
@@ -16,6 +19,9 @@ public actor RecorderEngine {
     private var audioCapturer: AudioCapturer?
     private var writer: MovieWriter?
     private var outputURL: URL?
+    /// The resolved capture source kept for the duration of the recording, so a
+    /// screenshot can reuse the exact same content filter (and crop).
+    private var resolved: SourceResolver.Resolved?
     private var durationTicker: Task<Void, Never>?
     private var diskMonitor: Task<Void, Never>?
     /// So the `.lowDiskSpace` warning is emitted once, not every poll.
@@ -171,6 +177,7 @@ public actor RecorderEngine {
             self.capturer = capturer
             self.cameraCapturer = camera
             self.outputURL = url
+            self.resolved = resolved
 
             startDurationTicker()
             startDiskMonitor()
@@ -217,6 +224,51 @@ public actor RecorderEngine {
             setState(.error(message))
             emit(.failed(message))
             throw error
+        }
+    }
+
+    // MARK: - Screenshot
+
+    /// Capture a still of the *currently recording* source (same content filter,
+    /// same crop) and write it as a PNG alongside the recording. Returns the file
+    /// URL. Only valid while recording.
+    public func screenshot() async throws -> URL {
+        guard state == .recording, let resolved, let outputURL else {
+            throw NSError(domain: "RecorderEngine", code: 4,
+                          userInfo: [NSLocalizedDescriptionKey: "Not recording"])
+        }
+        let config = SCStreamConfiguration()
+        config.width = resolved.width
+        config.height = resolved.height
+        if let rect = resolved.sourceRect { config.sourceRect = rect }
+
+        let image = try await SCScreenshotManager.captureImage(
+            contentFilter: resolved.filter, configuration: config
+        )
+        let dir = outputURL.deletingLastPathComponent()
+        let stamp = Self.shotFormatter.string(from: Date())
+        let url = dir.appendingPathComponent("VideoLoom-Shot-\(stamp).png")
+        try Self.writePNG(image, to: url)
+        return url
+    }
+
+    private static let shotFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.dateFormat = "yyyyMMdd-HHmmss"
+        return f
+    }()
+
+    private static func writePNG(_ image: CGImage, to url: URL) throws {
+        guard let dest = CGImageDestinationCreateWithURL(
+            url as CFURL, UTType.png.identifier as CFString, 1, nil
+        ) else {
+            throw NSError(domain: "RecorderEngine", code: 5,
+                          userInfo: [NSLocalizedDescriptionKey: "Couldn't create PNG"])
+        }
+        CGImageDestinationAddImage(dest, image, nil)
+        guard CGImageDestinationFinalize(dest) else {
+            throw NSError(domain: "RecorderEngine", code: 6,
+                          userInfo: [NSLocalizedDescriptionKey: "Couldn't write PNG"])
         }
     }
 
@@ -285,6 +337,7 @@ public actor RecorderEngine {
         audioCapturer = nil
         writer = nil
         outputURL = nil
+        resolved = nil
         durationTicker?.cancel()
         durationTicker = nil
         diskMonitor?.cancel()

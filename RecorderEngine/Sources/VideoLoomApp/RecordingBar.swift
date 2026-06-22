@@ -13,6 +13,8 @@ struct RecordingBar: View {
     /// Displayed seconds — frozen while "paused" so the timer reads steady even
     /// though the underlying capture keeps running.
     @State private var frozenElapsed: TimeInterval = 0
+    /// Quick white "shutter" flash over the pill, fired on each screenshot.
+    @State private var shutterFlash = false
 
     var body: some View {
         HStack(spacing: 2) {
@@ -43,7 +45,22 @@ struct RecordingBar: View {
         .padding(.horizontal, 12)
         .frame(height: 48)
         .pillGlass()
-        .animation(.spring(response: 0.4, dampingFraction: 0.8), value: minimized)
+        .overlay(
+            Capsule(style: .continuous)
+                .fill(.white)
+                .opacity(shutterFlash ? 0.8 : 0)
+                .allowsHitTesting(false)
+        )
+        .animation(Theme.morph, value: minimized)
+        .onChange(of: model.shotToken) { _, _ in fireShutter() }
+    }
+
+    /// Snap the pill white, then fade it back — the camera "咔嚓".
+    private func fireShutter() {
+        shutterFlash = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+            withAnimation(.easeOut(duration: 0.32)) { shutterFlash = false }
+        }
     }
 
     private var shownElapsed: TimeInterval { paused ? frozenElapsed : model.elapsed }
@@ -95,8 +112,10 @@ struct RecordingBar: View {
                 model.toggleMic()
             }
             if !minimized {
-                CircleControl(systemName: "camera.fill") { /* screenshot — pending engine support */ }
-                CircleControl(systemName: "pencil.tip") { /* annotate — pending engine support */ }
+                ScreenshotButton(thumbnail: model.shotThumbnail) { model.screenshot() }
+                CircleControl(systemName: "pencil.tip", active: model.annotating) {
+                    model.toggleAnnotate()
+                }
             }
             CircleControl(systemName: minimized ? "arrow.up.left.and.arrow.down.right" : "minus", iconSize: 15) {
                 minimized.toggle()
@@ -106,6 +125,37 @@ struct RecordingBar: View {
             }
         }
         .padding(.leading, 2)
+    }
+}
+
+// MARK: - Screenshot button
+
+/// The camera control that, right after a capture, shows the screenshot's
+/// thumbnail popping *into* the icon — it springs in from a larger scale and
+/// settles onto the button, reading as "the shot landed here".
+private struct ScreenshotButton: View {
+    let thumbnail: NSImage?
+    let action: () -> Void
+
+    var body: some View {
+        CircleControl(systemName: "camera.fill", action: action)
+            .overlay {
+                if let thumbnail {
+                    Image(nsImage: thumbnail)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: 22, height: 22)
+                        .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                .strokeBorder(.white, lineWidth: 1)
+                        )
+                        .shadow(color: .black.opacity(0.3), radius: 2, y: 1)
+                        .transition(.scale(scale: 2.2).combined(with: .opacity))
+                        .allowsHitTesting(false)
+                }
+            }
+            .animation(.spring(response: 0.34, dampingFraction: 0.62), value: thumbnail != nil)
     }
 }
 

@@ -31,6 +31,11 @@ enum Theme {
     static let video  = blueLt
     static let audio  = green
 
-    /// Spring used for the record / control button taps in the widget.
+    // Two animation curves for the whole pill, so every motion feels like the
+    // same hand instead of a dozen mismatched timings:
+    /// Structural motion — face switches, collapse/expand, the window resize.
+    /// One spring everywhere keeps these reading as a single, unified morph.
+    static let morph = Animation.spring(response: 0.40, dampingFraction: 0.9)
+    /// Tactile taps — button presses and the icon "pop". A little bouncier.
     static let spring = Animation.spring(response: 0.34, dampingFraction: 0.62)
 }

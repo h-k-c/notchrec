@@ -23,19 +23,13 @@ struct SetupBar: View {
     /// off in one jump — so there must always be a real number to animate from.
     @State private var expandedWidth: CGFloat = 520
 
-    // Collapse is a single, fully-synchronised "shrink into the orb" morph. The
-    // trick that kills the old both-ends clipping: the row is scaled by *exactly*
-    // the same ratio the capsule width shrinks (`46 / expandedWidth`), about the
-    // centre. So the rendered row is always the same width as the capsule — it can
-    // never overflow and get chopped — and it visibly shrinks (with a fade) as the
-    // pill closes, instead of just blinking out. One `.animation` drives width,
-    // scale and opacity together so they stay locked in step (any offset between
-    // them is what reintroduces the clip).
-    /// Near-critically damped (no bounce). Intentionally a little *faster* than the
-    /// window on collapse and *slower* on expand, so the content always stays
-    /// inside the window's frame and never clips (see `IslandWindow.fit`).
-    private var expandMorph: Animation { .spring(response: 0.46, dampingFraction: 1.0) }
-    private var collapseMorph: Animation { .spring(response: 0.50, dampingFraction: 1.0) }
+    // Collapse is one synchronised "shrink into the orb" morph, all on the shared
+    // `Theme.morph` spring so it reads as a single motion (not a pile of mismatched
+    // timings). The row is scaled by *exactly* the ratio the capsule width shrinks
+    // (`46 / expandedWidth`) about the centre, so the rendered row is always the
+    // same width as the capsule — it can never overflow and get clipped. The orb
+    // just cross-fades (no scaling of its own) to keep the number of moving parts
+    // down, so the transition looks calm instead of busy.
 
     /// Scale that makes the full-width row exactly fill the 46pt collapsed capsule.
     private var collapsedScale: CGFloat { 46 / max(expandedWidth, 1) }
@@ -51,12 +45,11 @@ struct SetupBar: View {
                 .opacity(collapsed ? 0 : 1)
                 .allowsHitTesting(!collapsed)
             expandOrb
-                .scaleEffect(collapsed ? 1 : 0.4, anchor: .center)
                 .opacity(collapsed ? 1 : 0)
                 .allowsHitTesting(collapsed)
         }
         .frame(width: collapsed ? 46 : expandedWidth, height: 46)
-        .animation(collapsed ? collapseMorph : expandMorph, value: collapsed)
+        .animation(Theme.morph, value: collapsed)
         .onPreferenceChange(RowWidthKey.self) { w in if w > 1 { expandedWidth = w } }
         .pillGlass()
     }

@@ -166,19 +166,19 @@ final class IslandWindow: NSObject, NSWindowDelegate {
         guard size.width > 1, size.height > 1 else { return }
         guard didPosition else { panel.setContentSize(size); return }
         anchor = NSPoint(x: panel.frame.midX, y: panel.frame.minY)
+        // The window's transparent bounds are invisible, so its timing can differ
+        // from the (unified) content morph without looking inconsistent — and it
+        // *must*, to stay ≥ the content at every instant. Otherwise the glass
+        // capsule (sized to the SwiftUI frame) is clipped to the smaller window's
+        // rectangle, which is the "expands into a rectangle, then spreads" glitch.
+        //   • Expanding: window leads (easeOut, fast off the mark) so there's room
+        //     before the content springs out.
+        //   • Collapsing: window lags (easeIn) so it keeps enclosing the still-
+        //     shrinking content.
         let shrinking = size.width < panel.frame.width - 0.5
-        // The window must *always* stay at least as large as the content, or the
-        // glass capsule (sized to the SwiftUI frame) gets clipped to the smaller
-        // window's rectangular bounds — showing a sharp rectangle that then
-        // "spreads" once the window catches up. So the two are phased so the window
-        // leads:
-        //   • Collapsing: window shrinks slower (easeIn, 0.62) than the content,
-        //     lagging behind so it keeps enclosing the still-shrinking row.
-        //   • Expanding: window grows with easeOut (fast off the mark, 0.42) so the
-        //     room is there *before* the row springs out into it — no rectangle.
         applyAnchor(size: size,
                     timing: shrinking ? .easeIn : .easeOut,
-                    duration: shrinking ? 0.62 : 0.42)
+                    duration: shrinking ? 0.5 : 0.34)
     }
 
     /// Place a window of `size` so its bottom-centre sits on `anchor`. When
@@ -243,13 +243,13 @@ struct PillHost: View {
     /// Overall zoom for the whole pill — the controls are authored at their
     /// natural point sizes and scaled up here as one unit, so proportions stay
     /// exact. The window is told the *scaled* size so it never clips the content.
-    private let scale: CGFloat = 1.2
+    private let scale: CGFloat = 1.12
     /// Natural (un-scaled) size measured from the content, used to give the scaled
     /// view a correctly-sized layout slot.
     @State private var natural: CGSize = .zero
 
     var body: some View {
-        ControlPanelView(model: model, onDrag: onDrag, onDragEnd: onDragEnd)
+        ControlPanelView(model: model)
             .fixedSize()
             // Generous transparent margin: during a fast collapse/expand the
             // window follows the animating width a frame behind, and too little
@@ -266,6 +266,16 @@ struct PillHost: View {
             )
             .scaleEffect(scale, anchor: .center)
             .frame(width: natural.width * scale, height: natural.height * scale)
+            // Drag anywhere on the pill (and its transparent margin) to move the
+            // window. Attached *outside* the scaleEffect so hit-testing isn't
+            // distorted by the zoom — that's what stopped the expanded bar from
+            // dragging. `minimumDistance: 6` keeps a stationary press a tap, so the
+            // embedded buttons/menus still work via the simultaneous gesture.
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 6)
+                    .onChanged { _ in onDrag() }
+                    .onEnded { _ in onDragEnd() }
+            )
             .preferredColorScheme(.light)
     }
 

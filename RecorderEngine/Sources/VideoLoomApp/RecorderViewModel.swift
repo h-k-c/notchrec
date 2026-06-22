@@ -80,8 +80,18 @@ final class RecorderViewModel: ObservableObject {
         return false
     }
 
+    /// True while the pen overlay is active (drives the annotate button's lit state).
+    @Published private(set) var annotating = false
+
+    /// The most recent screenshot's thumbnail, shown briefly "landing" in the
+    /// screenshot button, then cleared. `shotToken` bumps on every capture so the
+    /// view can fire the shutter flash even for back-to-back shots.
+    @Published private(set) var shotThumbnail: NSImage?
+    @Published private(set) var shotToken = 0
+
     private let engine = RecorderEngine()
     private let cameraPreview = CameraPreviewController()
+    private let annotation = AnnotationOverlayController()
     private var eventTask: Task<Void, Never>?
 
     init() {
@@ -103,7 +113,7 @@ final class RecorderViewModel: ObservableObject {
                 case .stateChanged(let newState):
                     self.state = newState
                     if case .error(let message) = newState {
-                        self.cameraPreview.hide()
+                        self.endOverlays()
                         self.errorMessage = message
                     } else if case .recording = newState {
                         self.errorMessage = nil
@@ -111,12 +121,12 @@ final class RecorderViewModel: ObservableObject {
                 case .durationUpdated(let seconds):
                     self.elapsed = seconds
                 case .finished(let url):
-                    self.cameraPreview.hide()
+                    self.endOverlays()
                     self.lastOutput = url
                     self.elapsed = 0
                     self.justFinished = true
                 case .failed(let message):
-                    self.cameraPreview.hide()
+                    self.endOverlays()
                     self.errorMessage = message
                 case .lowDiskSpace(let bytesFree):
                     self.diskWarningBytes = bytesFree
@@ -198,6 +208,36 @@ final class RecorderViewModel: ObservableObject {
         Task { isRecording ? await stop() : await start() }
     }
 
+    /// Capture a still of the recorded source to the output folder, then surface
+    /// its thumbnail briefly (the recording bar plays a shutter flash + "lands the
+    /// image in the icon" animation off `shotToken` / `shotThumbnail`).
+    func screenshot() {
+        Task {
+            do {
+                let url = try await engine.screenshot()
+                shotThumbnail = NSImage(contentsOf: url)
+                shotToken &+= 1
+                try? await Task.sleep(nanoseconds: 1_100_000_000)
+                shotThumbnail = nil
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+        }
+    }
+
+    /// Toggle the pen overlay (its strokes are captured by the recording).
+    func toggleAnnotate() {
+        annotating.toggle()
+        if annotating { annotation.show() } else { annotation.hide() }
+    }
+
+    /// Tear down any on-screen overlays — called whenever recording ends.
+    private func endOverlays() {
+        cameraPreview.hide()
+        annotation.hide()
+        annotating = false
+    }
+
     func start() async {
         guard let source = resolveSelectedSource() else {
             errorMessage = "Select something to capture first."
@@ -242,7 +282,7 @@ final class RecorderViewModel: ObservableObject {
     }
 
     func stop() async {
-        cameraPreview.hide()
+        endOverlays()
         do {
             _ = try await engine.stop()
         } catch {

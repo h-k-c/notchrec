@@ -93,6 +93,10 @@ struct CircleControl: View {
     var size: CGFloat = 38
     var iconSize: CGFloat = 14
     var stop: Bool = false
+    /// Lit state — tints the glyph and fills the circle in the accent (used by
+    /// the annotate toggle while the pen overlay is active).
+    var active: Bool = false
+    var accent: Color = Theme.blue
     let action: () -> Void
 
     @State private var hovering = false
@@ -102,8 +106,7 @@ struct CircleControl: View {
             Image(systemName: systemName)
                 .font(.system(size: iconSize, weight: .semibold))
                 .frame(width: size, height: size)
-                .foregroundStyle(stop ? Theme.red
-                                 : (hovering ? Theme.ink : Theme.inkDim))
+                .foregroundStyle(foreground)
                 .background(
                     Circle().fill(fill)
                 )
@@ -113,8 +116,15 @@ struct CircleControl: View {
         .onHover { hovering = $0 }
     }
 
+    private var foreground: Color {
+        if stop { return Theme.red }
+        if active { return accent }
+        return hovering ? Theme.ink : Theme.inkDim
+    }
+
     private var fill: Color {
         if stop { return Theme.red.opacity(hovering ? 0.26 : 0.14) }
+        if active { return accent.opacity(0.20) }
         return hovering ? Theme.hover : .clear
     }
 }

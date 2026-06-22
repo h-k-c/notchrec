@@ -64,15 +64,19 @@ struct VisualEffectBackground: NSViewRepresentable {
 struct PillGlass: ViewModifier {
     func body(content: Content) -> some View {
         content
-            .background(VisualEffectBackground())
-            .background(Color.white.opacity(0.22))   // lift the frost brighter, Control-Center style
-            .overlay(
-                Capsule(style: .continuous)
-                    .fill(LinearGradient(
-                        colors: [Color.white.opacity(0.35), Theme.blue.opacity(0.05)],
-                        startPoint: .top, endPoint: .bottom))
-                    .allowsHitTesting(false)
+            // All the frost + sheen lives *behind* the content, so it brightens the
+            // glass without washing the colour out of the icons sitting on top.
+            // (Putting the white sheen in an `.overlay` desaturated everything.)
+            .background(
+                ZStack {
+                    VisualEffectBackground()
+                    Color.white.opacity(0.16)
+                    LinearGradient(colors: [Color.white.opacity(0.28), .clear],
+                                   startPoint: .top, endPoint: .center)
+                }
+                .allowsHitTesting(false)
             )
+            // Only the hairline rim sits on top — it doesn't cover the glyphs.
             .overlay(
                 Capsule(style: .continuous)
                     .strokeBorder(
