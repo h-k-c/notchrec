@@ -156,10 +156,24 @@ func run() async {
         captureSystemAudio: useSystemAudio
     )
 
+    let testPause = arguments.contains("--pause")
+
     do {
         print("Recording \(source) for \(seconds)s → \(outputDir.path)")
         try await engine.start(config)
-        try await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+        if testPause {
+            // Record half, pause ~1.5s, resume, record the rest — exercises the
+            // PTS-offset pause path end to end.
+            try await Task.sleep(nanoseconds: UInt64(seconds / 2 * 1_000_000_000))
+            print("\n⏸ pause")
+            await engine.pause()
+            try await Task.sleep(nanoseconds: 1_500_000_000)
+            print("▶︎ resume")
+            await engine.resume()
+            try await Task.sleep(nanoseconds: UInt64(seconds / 2 * 1_000_000_000))
+        } else {
+            try await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+        }
         let url = try await engine.stop()
         print("\nOutput: \(url.path)")
 
