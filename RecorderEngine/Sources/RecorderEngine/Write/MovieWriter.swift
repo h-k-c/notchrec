@@ -60,11 +60,26 @@ final class MovieWriter: @unchecked Sendable {
         }
         self.writer = writer
 
+        // Write the moov atom incrementally as ~6s movie fragments instead of
+        // only at finish(). For long recordings this means a crash / power loss
+        // leaves a *playable* file (everything up to the last flushed fragment)
+        // rather than a 0-byte, never-finalized stub. Must be set before
+        // startWriting().
+        writer.movieFragmentInterval = CMTime(seconds: 6, preferredTimescale: 600)
+
         let codecType: AVVideoCodecType = (codec == .hevc) ? .hevc : .h264
         let settings: [String: Any] = [
             AVVideoCodecKey: codecType,
             AVVideoWidthKey: width,
-            AVVideoHeightKey: height
+            AVVideoHeightKey: height,
+            // Cap the bitrate so multi-hour recordings stay a sane size and the
+            // encoder runs cooler; a keyframe every ~2s also bounds how much a
+            // truncated fragment can lose.
+            AVVideoCompressionPropertiesKey: [
+                AVVideoAverageBitRateKey: Self.recommendedBitrate(width: width, height: height, fps: fps, codec: codec),
+                AVVideoMaxKeyFrameIntervalKey: max(fps, 1) * 2,
+                AVVideoExpectedSourceFrameRateKey: fps
+            ]
         ]
         let input = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
         input.expectsMediaDataInRealTime = true
@@ -100,6 +115,16 @@ final class MovieWriter: @unchecked Sendable {
         }
         self.micInput = microphoneEnabled ? makeAudioInput() : nil
         self.systemAudioInput = systemAudioEnabled ? makeAudioInput() : nil
+    }
+
+    /// Target average bitrate from the output dimensions and frame rate, using a
+    /// bits-per-pixel heuristic (HEVC is ~30% more efficient than H.264 at equal
+    /// quality). Clamped to a sane floor/ceiling so tiny crops aren't starved and
+    /// huge displays don't produce absurd files.
+    private static func recommendedBitrate(width: Int, height: Int, fps: Int, codec: VideoCodec) -> Int {
+        let bitsPerPixel: Double = (codec == .hevc) ? 0.07 : 0.10
+        let raw = Double(width) * Double(height) * Double(max(fps, 1)) * bitsPerPixel
+        return Int(min(max(raw, 2_000_000), 80_000_000))
     }
 
     /// Append one screen-capture video sample buffer (no-camera path). Safe to
