@@ -6,15 +6,13 @@ import SwiftUI
 
 struct RecordingBar: View {
     @ObservedObject var model: RecorderViewModel
-    @State private var paused = false
     /// Recording starts in the compact form (just source · timer · pause · mic ·
     /// stop). The ↖↘ button expands it to reveal the REC meter and extra tools.
     @State private var minimized = true
-    /// Displayed seconds — frozen while "paused" so the timer reads steady even
-    /// though the underlying capture keeps running.
-    @State private var frozenElapsed: TimeInterval = 0
     /// Quick white "shutter" flash over the pill, fired on each screenshot.
     @State private var shutterFlash = false
+
+    private var paused: Bool { model.paused }
 
     var body: some View {
         HStack(spacing: 2) {
@@ -63,7 +61,7 @@ struct RecordingBar: View {
         }
     }
 
-    private var shownElapsed: TimeInterval { paused ? frozenElapsed : model.elapsed }
+    private var shownElapsed: TimeInterval { model.elapsed }
 
     /// Glyph fallback for the recording-source indicator.
     private var sourceGlyph: String {
@@ -105,8 +103,7 @@ struct RecordingBar: View {
     private var controls: some View {
         HStack(spacing: 1) {
             CircleControl(systemName: paused ? "play.fill" : "pause.fill", iconSize: 15) {
-                paused.toggle()
-                if paused { frozenElapsed = model.elapsed }
+                model.togglePause()
             }
             CircleControl(systemName: model.micEnabled ? "mic.fill" : "mic.slash.fill") {
                 model.toggleMic()

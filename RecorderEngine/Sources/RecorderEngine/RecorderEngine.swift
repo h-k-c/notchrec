@@ -27,6 +27,11 @@ public actor RecorderEngine {
     /// So the `.lowDiskSpace` warning is emitted once, not every poll.
     private var lowDiskWarned = false
 
+    // Pause bookkeeping for the wall-clock duration ticker.
+    private var paused = false
+    private var pauseWallStart: Date?
+    private var pausedWall: TimeInterval = 0
+
     private var eventContinuations: [UUID: AsyncStream<RecorderEvent>.Continuation] = [:]
 
     public init() {}
@@ -320,15 +325,48 @@ public actor RecorderEngine {
         }
     }
 
+    private var recordingStart: Date?
+
     private func startDurationTicker() {
+        recordingStart = Date()
         durationTicker = Task { [weak self] in
-            let start = Date()
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 500_000_000)
                 if Task.isCancelled { break }
-                await self?.emit(.durationUpdated(Date().timeIntervalSince(start)))
+                await self?.tickDuration()
             }
         }
+    }
+
+    private func tickDuration() {
+        emit(.durationUpdated(currentElapsed()))
+    }
+
+    /// Wall-clock seconds actually recorded — total minus all paused time
+    /// (including the in-progress pause), so the timer freezes while paused.
+    private func currentElapsed() -> TimeInterval {
+        guard let recordingStart else { return 0 }
+        let total = Date().timeIntervalSince(recordingStart)
+        let pausedNow = paused ? (pauseWallStart.map { Date().timeIntervalSince($0) } ?? 0) : 0
+        return max(0, total - pausedWall - pausedNow)
+    }
+
+    // MARK: - Pause
+
+    public func pause() {
+        guard state == .recording, !paused else { return }
+        paused = true
+        pauseWallStart = Date()
+        writer?.setPaused(true)
+        emit(.durationUpdated(currentElapsed()))   // freeze the displayed timer now
+    }
+
+    public func resume() {
+        guard state == .recording, paused else { return }
+        if let start = pauseWallStart { pausedWall += Date().timeIntervalSince(start) }
+        pauseWallStart = nil
+        paused = false
+        writer?.setPaused(false)
     }
 
     private func teardown() async {
@@ -338,6 +376,10 @@ public actor RecorderEngine {
         writer = nil
         outputURL = nil
         resolved = nil
+        paused = false
+        pauseWallStart = nil
+        pausedWall = 0
+        recordingStart = nil
         durationTicker?.cancel()
         durationTicker = nil
         diskMonitor?.cancel()

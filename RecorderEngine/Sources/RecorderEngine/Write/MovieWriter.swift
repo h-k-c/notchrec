@@ -38,6 +38,13 @@ final class MovieWriter: @unchecked Sendable {
     private var firstPTS: CMTime = .invalid
     private var lastPTS: CMTime = .invalid
 
+    // Pause support. AVAssetWriter can't pause, so instead we drop samples while
+    // paused and shift every later sample's PTS back by the total time spent
+    // paused — the timeline stays gap-free across all tracks.
+    private var paused = false
+    private var pauseStart: CMTime = .invalid
+    private var pausedDuration: CMTime = .zero
+
     /// Called (on the writer queue) with the elapsed seconds whenever a frame
     /// is appended. Optional — the engine uses it to drive duration events.
     var onProgress: (@Sendable (TimeInterval) -> Void)?
@@ -131,11 +138,15 @@ final class MovieWriter: @unchecked Sendable {
     /// call from the capture queue. Starts the session lazily on the first frame.
     func appendVideo(_ sampleBuffer: CMSampleBuffer) {
         queue.async { [self] in
-            guard CMSampleBufferDataIsReady(sampleBuffer),
+            guard !paused,
+                  CMSampleBufferDataIsReady(sampleBuffer),
                   CMSampleBufferGetImageBuffer(sampleBuffer) != nil else { return }
-            let pts = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
+            let rawPTS = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
+            let pts = rawPTS - pausedDuration
             guard startSessionIfNeeded(at: pts), videoInput.isReadyForMoreMediaData else { return }
-            videoInput.append(sampleBuffer)
+            if let shifted = retimed(sampleBuffer, by: pausedDuration) {
+                videoInput.append(shifted)
+            }
             recordProgress(at: pts)
         }
     }
@@ -143,8 +154,10 @@ final class MovieWriter: @unchecked Sendable {
     /// Append a composited frame (screen + circular camera bubble). Used when a
     /// camera is configured. `pts` must come from the screen frame so the video
     /// timeline stays driven by the screen clock.
-    func appendComposited(_ pixelBuffer: CVPixelBuffer, pts: CMTime) {
+    func appendComposited(_ pixelBuffer: CVPixelBuffer, pts rawPTS: CMTime) {
         queue.async { [self] in
+            guard !paused else { return }
+            let pts = rawPTS - pausedDuration
             guard startSessionIfNeeded(at: pts), videoInput.isReadyForMoreMediaData else { return }
             pixelAdaptor.append(pixelBuffer, withPresentationTime: pts)
             recordProgress(at: pts)
@@ -166,11 +179,63 @@ final class MovieWriter: @unchecked Sendable {
     private func appendAudio(_ sampleBuffer: CMSampleBuffer, to input: AVAssetWriterInput?) {
         guard let input else { return }
         queue.async { [self] in
-            guard sessionStarted,
+            guard !paused, sessionStarted,
                   CMSampleBufferDataIsReady(sampleBuffer),
                   input.isReadyForMoreMediaData else { return }
-            input.append(sampleBuffer)
+            if let shifted = retimed(sampleBuffer, by: pausedDuration) {
+                input.append(shifted)
+            }
         }
+    }
+
+    /// Pause or resume the recording. While paused, samples are dropped; on
+    /// resume the time spent paused is folded into `pausedDuration` so later
+    /// samples are shifted to keep the timeline continuous. Host-clock based, so
+    /// it lines up with ScreenCaptureKit's sample PTS.
+    func setPaused(_ shouldPause: Bool) {
+        queue.async { [self] in
+            let now = CMClockGetTime(CMClockGetHostTimeClock())
+            if shouldPause, !paused {
+                paused = true
+                pauseStart = now
+            } else if !shouldPause, paused {
+                paused = false
+                if pauseStart.isValid {
+                    pausedDuration = pausedDuration + (now - pauseStart)
+                }
+                pauseStart = .invalid
+            }
+        }
+    }
+
+    /// Copy a sample buffer with every timestamp shifted back by `offset`.
+    private func retimed(_ sampleBuffer: CMSampleBuffer, by offset: CMTime) -> CMSampleBuffer? {
+        guard offset.isValid, offset.seconds > 0 else { return sampleBuffer }
+        var count: CMItemCount = 0
+        guard CMSampleBufferGetSampleTimingInfoArray(sampleBuffer, entryCount: 0,
+                                                     arrayToFill: nil, entriesNeededOut: &count) == noErr else {
+            return sampleBuffer
+        }
+        var timings = [CMSampleTimingInfo](repeating: CMSampleTimingInfo(), count: count)
+        guard CMSampleBufferGetSampleTimingInfoArray(sampleBuffer, entryCount: count,
+                                                     arrayToFill: &timings, entriesNeededOut: &count) == noErr else {
+            return sampleBuffer
+        }
+        for i in 0..<count {
+            if timings[i].presentationTimeStamp.isValid {
+                timings[i].presentationTimeStamp = timings[i].presentationTimeStamp - offset
+            }
+            if timings[i].decodeTimeStamp.isValid {
+                timings[i].decodeTimeStamp = timings[i].decodeTimeStamp - offset
+            }
+        }
+        var out: CMSampleBuffer?
+        CMSampleBufferCreateCopyWithNewTiming(allocator: kCFAllocatorDefault,
+                                              sampleBuffer: sampleBuffer,
+                                              sampleTimingEntryCount: count,
+                                              sampleTimingArray: &timings,
+                                              sampleBufferOut: &out)
+        return out ?? sampleBuffer
     }
 
     /// Lazily begin the writing session on the first frame. Must run on `queue`.
@@ -206,7 +271,9 @@ final class MovieWriter: @unchecked Sendable {
                 // the session open to "now" keeps the final frame visible and
                 // makes the file duration match wall-clock time.
                 if lastPTS.isValid {
-                    let hostNow = CMClockGetTime(CMClockGetHostTimeClock())
+                    // Host clock shifted by total paused time, to match the PTS
+                    // timeline the samples were written on.
+                    let hostNow = CMClockGetTime(CMClockGetHostTimeClock()) - pausedDuration
                     let endTime = (CMTimeCompare(hostNow, lastPTS) > 0) ? hostNow : lastPTS
                     writer.endSession(atSourceTime: endTime)
                 }

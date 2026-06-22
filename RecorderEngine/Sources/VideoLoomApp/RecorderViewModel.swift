@@ -85,6 +85,8 @@ final class RecorderViewModel: ObservableObject {
 
     /// True while the pen overlay is active (drives the annotate button's lit state).
     @Published private(set) var annotating = false
+    /// Real pause state (the engine drops samples and freezes the timer).
+    @Published private(set) var paused = false
 
     /// The most recent screenshot's thumbnail, shown briefly "landing" in the
     /// screenshot button, then cleared. `shotToken` bumps on every capture so the
@@ -228,6 +230,12 @@ final class RecorderViewModel: ObservableObject {
         }
     }
 
+    /// Pause or resume the recording for real (engine drops samples, timer freezes).
+    func togglePause() {
+        paused.toggle()
+        Task { paused ? await engine.pause() : await engine.resume() }
+    }
+
     /// Toggle the pen overlay (its strokes are captured by the recording).
     func toggleAnnotate() {
         annotating.toggle()
@@ -239,6 +247,7 @@ final class RecorderViewModel: ObservableObject {
         cameraPreview.hide()
         annotation.hide()
         annotating = false
+        paused = false
     }
 
     func start() async {
@@ -256,6 +265,7 @@ final class RecorderViewModel: ObservableObject {
         permissionMissing = nil
         justFinished = false
         diskWarningBytes = nil
+        paused = false
         let microphone = micEnabled ? microphones.first(where: { $0.id == selectedMicID }) : nil
 
         // Loom-style camera: show a floating circular preview the screen recorder
