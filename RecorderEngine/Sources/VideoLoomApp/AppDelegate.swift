@@ -17,8 +17,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var cancellables = Set<AnyCancellable>()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        island.contextMenu = makeContextMenu()
-        island.onStopRequested = { [weak self] in self?.model.toggleRecording() }
         island.show()
 
         model.$state
@@ -27,26 +25,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.island.setRecording(Self.isRecording(state))
             }
             .store(in: &cancellables)
-    }
-
-    // MARK: - Context menu
-
-    private func makeContextMenu() -> NSMenu {
-        let menu = NSMenu()
-        menu.addItem(withTitle: "Settings…", action: #selector(showSettingsItem), keyEquivalent: ",")
-            .target = self
-        menu.addItem(.separator())
-        menu.addItem(withTitle: "Quit VideoLoom", action: #selector(quit), keyEquivalent: "q")
-            .target = self
-        return menu
-    }
-
-    @objc private func showSettingsItem() {
-        openSettings()
-    }
-
-    @objc private func quit() {
-        NSApplication.shared.terminate(nil)
     }
 
     private static func isRecording(_ state: RecorderState) -> Bool {

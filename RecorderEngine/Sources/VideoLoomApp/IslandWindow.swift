@@ -8,14 +8,6 @@ import SwiftUI
 @MainActor
 final class IslandWindow: NSObject, NSWindowDelegate {
 
-    /// Right-click menu (Settings / Quit). Kept for parity with the app
-    /// delegate; the pill also exposes these via its gear button.
-    var contextMenu: NSMenu?
-
-    /// No longer used (the pill stays visible while recording, with its own stop
-    /// button), but retained so the app delegate's wiring compiles.
-    var onStopRequested: (() -> Void)?
-
     private let panel: FloatingPanel
     private let hosting: FirstMouseHostingView<PillHost>
     private let bottomMargin: CGFloat = 40

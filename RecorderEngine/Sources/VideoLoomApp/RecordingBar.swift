@@ -1,0 +1,138 @@
+import AppKit
+import RecorderEngine
+import SwiftUI
+
+// MARK: - Recording bar
+
+struct RecordingBar: View {
+    @ObservedObject var model: RecorderViewModel
+    @State private var paused = false
+    /// Recording starts in the compact form (just source · timer · pause · mic ·
+    /// stop). The ↖↘ button expands it to reveal the REC meter and extra tools.
+    @State private var minimized = true
+    /// Displayed seconds — frozen while "paused" so the timer reads steady even
+    /// though the underlying capture keeps running.
+    @State private var frozenElapsed: TimeInterval = 0
+
+    var body: some View {
+        HStack(spacing: 2) {
+            // What's being recorded — the source's app icon or a screen glyph.
+            SourceIcon(systemName: sourceGlyph, appIcon: sourceIcon, accent: Theme.blue, isActive: true)
+
+            if !minimized {
+                PillDivider()
+                recIndicator
+                PillDivider()
+            } else {
+                Spacer().frame(width: 8)
+            }
+
+            Timecode(seconds: shownElapsed)
+
+            if !minimized {
+                PillDivider()
+                MicMeter(active: model.micEnabled)
+            }
+
+            controls
+        }
+        .padding(.horizontal, 12)
+        .frame(height: 48)
+        .pillGlass()
+        .animation(.spring(response: 0.4, dampingFraction: 0.8), value: minimized)
+    }
+
+    private var shownElapsed: TimeInterval { paused ? frozenElapsed : model.elapsed }
+
+    /// Glyph fallback for the recording-source indicator.
+    private var sourceGlyph: String {
+        model.sourceKind == .display ? "display" : "macwindow"
+    }
+
+    /// Full-colour app icon when a window/app is being recorded.
+    private var sourceIcon: NSImage? {
+        switch model.sourceKind {
+        case .display: return nil
+        case .application: return appIcon(for: model.selectedAppBundleID)
+        case .window:
+            let bundle = model.windows.first(where: { $0.id == model.selectedWindowID })?.bundleID
+            return appIcon(for: bundle)
+        }
+    }
+
+    private var recIndicator: some View {
+        HStack(spacing: 6) {
+            PulsingDot(color: paused ? Theme.orange : Theme.red, pulsing: !paused)
+            Text(paused ? "PAUSED" : "REC")
+                .font(.system(size: 11, weight: .bold))
+                .tracking(1.2)
+                .foregroundStyle(paused ? Theme.orange : Theme.red)
+        }
+        .padding(.horizontal, 6)
+    }
+
+    private var controls: some View {
+        HStack(spacing: 1) {
+            CircleControl(systemName: paused ? "play.fill" : "pause.fill", iconSize: 15) {
+                paused.toggle()
+                if paused { frozenElapsed = model.elapsed }
+            }
+            CircleControl(systemName: model.micEnabled ? "mic.fill" : "mic.slash.fill") {
+                model.toggleMic()
+            }
+            if !minimized {
+                CircleControl(systemName: "camera.fill") { /* screenshot — pending engine support */ }
+                CircleControl(systemName: "pencil.tip") { /* annotate — pending engine support */ }
+            }
+            CircleControl(systemName: minimized ? "arrow.up.left.and.arrow.down.right" : "minus", iconSize: 15) {
+                minimized.toggle()
+            }
+            CircleControl(systemName: "stop.fill", iconSize: 12, stop: true) {
+                model.toggleRecording()
+            }
+        }
+        .padding(.leading, 2)
+    }
+}
+
+// MARK: - Finished ("saved") bar
+
+struct FinishedBar: View {
+    @ObservedObject var model: RecorderViewModel
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "checkmark.circle")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(Theme.green)
+            Text("已保存").font(.system(size: 13)).foregroundStyle(Theme.inkDim)
+            Text(model.lastOutput?.lastPathComponent ?? "recording.mp4")
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(Theme.ink)
+                .lineLimit(1)
+
+            Button("打开文件") {
+                if let url = model.lastOutput { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+            }
+            .buttonStyle(.plain)
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 14).frame(height: 30)
+            .background(Capsule().fill(Theme.blue))
+
+            Button("完成") { model.justFinished = false }
+                .buttonStyle(.plain)
+                .font(.system(size: 13))
+                .foregroundStyle(Theme.inkDim)
+                .padding(.horizontal, 12).frame(height: 30)
+                .background(Capsule().fill(Color.black.opacity(0.06)))
+        }
+        .padding(.horizontal, 16)
+        .frame(height: 48)
+        .pillGlass()
+        .overlay(
+            Capsule(style: .continuous)
+                .strokeBorder(Theme.green.opacity(0.38), lineWidth: 1)
+        )
+    }
+}
