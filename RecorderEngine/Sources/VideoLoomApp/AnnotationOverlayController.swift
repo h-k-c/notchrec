@@ -7,39 +7,43 @@ import AppKit
 @MainActor
 final class AnnotationOverlayController {
 
-    private var window: NSPanel?
+    private var windows: [NSPanel] = []
 
-    /// Show the overlay over the main screen and start accepting pen strokes.
+    /// Show a transparent draw surface over **every** screen and start accepting
+    /// pen strokes (each display gets its own overlay so annotation works on
+    /// whichever screen is being recorded).
     func show() {
-        let screen = NSScreen.main ?? NSScreen.screens.first
-        let frame = screen?.frame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
+        hide()
+        let screens = NSScreen.screens.isEmpty ? [NSScreen.main].compactMap { $0 } : NSScreen.screens
+        for screen in screens {
+            let frame = screen.frame
+            let panel = DrawingPanel(
+                contentRect: frame,
+                styleMask: [.borderless, .nonactivatingPanel],
+                backing: .buffered,
+                defer: false
+            )
+            panel.isOpaque = false
+            panel.backgroundColor = .clear
+            panel.hasShadow = false
+            // Just *below* the control pill (`.floating`) so its pen button stays
+            // clickable to toggle annotation off, but above every normal app window.
+            panel.level = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue - 1)
+            panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+            panel.ignoresMouseEvents = false
 
-        let panel = DrawingPanel(
-            contentRect: frame,
-            styleMask: [.borderless, .nonactivatingPanel],
-            backing: .buffered,
-            defer: false
-        )
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
-        panel.hasShadow = false
-        // Just *below* the control pill (`.floating`) so its pen button stays
-        // clickable to toggle annotation off, but above every normal app window.
-        panel.level = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue - 1)
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        panel.ignoresMouseEvents = false
-
-        panel.contentView = DrawingView(frame: NSRect(origin: .zero, size: frame.size))
-        panel.setFrame(frame, display: true)
-        panel.makeKeyAndOrderFront(nil)
-        panel.orderFrontRegardless()
-        window = panel
+            panel.contentView = DrawingView(frame: NSRect(origin: .zero, size: frame.size))
+            panel.setFrame(frame, display: true)
+            panel.orderFrontRegardless()
+            windows.append(panel)
+        }
+        windows.first?.makeKeyAndOrderFront(nil)
     }
 
-    /// Clear and hide the overlay.
+    /// Clear and hide every overlay.
     func hide() {
-        window?.orderOut(nil)
-        window = nil
+        for window in windows { window.orderOut(nil) }
+        windows.removeAll()
     }
 }
 

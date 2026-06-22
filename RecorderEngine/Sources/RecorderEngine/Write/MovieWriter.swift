@@ -128,7 +128,7 @@ final class MovieWriter: @unchecked Sendable {
     /// bits-per-pixel heuristic (HEVC is ~30% more efficient than H.264 at equal
     /// quality). Clamped to a sane floor/ceiling so tiny crops aren't starved and
     /// huge displays don't produce absurd files.
-    private static func recommendedBitrate(width: Int, height: Int, fps: Int, codec: VideoCodec) -> Int {
+    static func recommendedBitrate(width: Int, height: Int, fps: Int, codec: VideoCodec) -> Int {
         let bitsPerPixel: Double = (codec == .hevc) ? 0.07 : 0.10
         let raw = Double(width) * Double(height) * Double(max(fps, 1)) * bitsPerPixel
         return Int(min(max(raw, 2_000_000), 80_000_000))
