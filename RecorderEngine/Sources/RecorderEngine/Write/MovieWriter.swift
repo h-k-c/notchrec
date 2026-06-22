@@ -94,6 +94,14 @@ final class MovieWriter: @unchecked Sendable {
                 AVVideoAverageBitRateKey: Self.recommendedBitrate(width: width, height: height, fps: fps, codec: codec),
                 AVVideoMaxKeyFrameIntervalKey: max(fps, 1) * 2,
                 AVVideoExpectedSourceFrameRateKey: fps
+            ],
+            // Tag the track Display-P3 (P3 primaries, 709 transfer/matrix) — the
+            // same combo macOS's own screen recordings use — so players render the
+            // wide-gamut capture at full saturation instead of assuming sRGB.
+            AVVideoColorPropertiesKey: [
+                AVVideoColorPrimariesKey: AVVideoColorPrimaries_P3_D65,
+                AVVideoTransferFunctionKey: AVVideoTransferFunction_ITU_R_709_2,
+                AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2
             ]
         ]
         let input = AVAssetWriterInput(mediaType: .video, outputSettings: settings)

@@ -50,6 +50,10 @@ final class ScreenCapturer: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
         config.height = resolved.height
         config.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(max(fps, 1)))
         config.pixelFormat = kCVPixelFormatType_32BGRA
+        // Capture in Display P3 so wide-gamut screen content keeps its
+        // saturation; the writer tags the file P3 to match (untagged capture got
+        // interpreted as sRGB/709 by players and looked washed out).
+        config.colorSpaceName = CGColorSpace.displayP3
         config.showsCursor = showsCursor
         config.queueDepth = 6
         // Region capture crops to a sub-rect of the display content.

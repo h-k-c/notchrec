@@ -40,7 +40,11 @@ final class FrameCompositor: @unchecked Sendable {
             self.context = CIContext()
         }
 
-        self.colorSpace = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+        // Render in Display P3 to match the P3 screen capture and the writer's P3
+        // tag, so the composited (camera-bubble) path keeps wide-gamut colour too.
+        self.colorSpace = CGColorSpace(name: CGColorSpace.displayP3)
+            ?? CGColorSpace(name: CGColorSpace.sRGB)
+            ?? CGColorSpaceCreateDeviceRGB()
 
         let width = Int(outputSize.width.rounded())
         let height = Int(outputSize.height.rounded())
