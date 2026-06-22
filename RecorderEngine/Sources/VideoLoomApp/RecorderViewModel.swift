@@ -42,6 +42,9 @@ final class RecorderViewModel: ObservableObject {
     @Published private(set) var elapsed: TimeInterval = 0
     @Published private(set) var lastOutput: URL?
     @Published private(set) var errorMessage: String?
+    /// Set when a required privilege is missing, so the banner can offer a button
+    /// straight to the right System Settings pane.
+    @Published private(set) var permissionMissing: PermissionsService.Kind?
     /// Free bytes on the output volume once it drops under the warning threshold
     /// while recording (`nil` when fine). Drives the low-disk indicator; the
     /// engine auto-stops if it keeps falling.
@@ -114,7 +117,7 @@ final class RecorderViewModel: ObservableObject {
                     self.state = newState
                     if case .error(let message) = newState {
                         self.endOverlays()
-                        self.errorMessage = message
+                        self.showError(message)
                     } else if case .recording = newState {
                         self.errorMessage = nil
                     }
@@ -127,7 +130,7 @@ final class RecorderViewModel: ObservableObject {
                     self.justFinished = true
                 case .failed(let message):
                     self.endOverlays()
-                    self.errorMessage = message
+                    self.showError(message)
                 case .lowDiskSpace(let bytesFree):
                     self.diskWarningBytes = bytesFree
                 }
@@ -240,9 +243,17 @@ final class RecorderViewModel: ObservableObject {
 
     func start() async {
         guard let source = resolveSelectedSource() else {
-            errorMessage = "Select something to capture first."
+            showError("先选择要录制的内容")
             return
         }
+        // Don't start blind: make sure screen (and camera/mic if enabled) are
+        // authorized, prompting where undetermined.
+        if let missing = await PermissionsService.ensure(camera: cameraEnabled, microphone: micEnabled) {
+            permissionMissing = missing
+            showError("需要「\(PermissionsService.label(missing))」权限才能录制", autoClear: false)
+            return
+        }
+        permissionMissing = nil
         justFinished = false
         diskWarningBytes = nil
         let microphone = micEnabled ? microphones.first(where: { $0.id == selectedMicID }) : nil
@@ -277,8 +288,39 @@ final class RecorderViewModel: ObservableObject {
             try await engine.start(config)
         } catch {
             cameraPreview.hide()
-            errorMessage = error.localizedDescription
+            showError(error.localizedDescription)
         }
+    }
+
+    // MARK: - Error banner
+
+    private var errorClearTask: Task<Void, Never>?
+
+    /// Surface a message on the pill's banner. Generic errors fade on their own;
+    /// permission prompts stay until acted on (`autoClear: false`).
+    private func showError(_ message: String, autoClear: Bool = true) {
+        errorMessage = message
+        errorClearTask?.cancel()
+        guard autoClear else { return }
+        errorClearTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 8_000_000_000)
+            if !Task.isCancelled {
+                self?.errorMessage = nil
+                self?.permissionMissing = nil
+            }
+        }
+    }
+
+    /// Dismiss the current banner.
+    func dismissError() {
+        errorClearTask?.cancel()
+        errorMessage = nil
+        permissionMissing = nil
+    }
+
+    /// Open the System Settings pane for the missing privilege.
+    func openPermissionSettings() {
+        if let kind = permissionMissing { PermissionsService.openSettings(for: kind) }
     }
 
     func stop() async {
