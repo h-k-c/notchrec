@@ -65,13 +65,17 @@ struct RecordingBar: View {
 
     /// Glyph fallback for the recording-source indicator.
     private var sourceGlyph: String {
-        model.sourceKind == .display ? "display" : "macwindow"
+        switch model.sourceKind {
+        case .display: return "display"
+        case .region: return "crop"
+        case .window, .application: return "macwindow"
+        }
     }
 
     /// Full-colour app icon when a window/app is being recorded.
     private var sourceIcon: NSImage? {
         switch model.sourceKind {
-        case .display: return nil
+        case .display, .region: return nil
         case .application: return appIcon(for: model.selectedAppBundleID)
         case .window:
             let bundle = model.windows.first(where: { $0.id == model.selectedWindowID })?.bundleID

@@ -11,6 +11,7 @@ enum SourceKind: String, CaseIterable, Identifiable {
     case display
     case window
     case application
+    case region
 
     var id: String { rawValue }
     var label: String {
@@ -18,6 +19,7 @@ enum SourceKind: String, CaseIterable, Identifiable {
         case .display: return "Entire Screen"
         case .window: return "Window"
         case .application: return "Application"
+        case .region: return "Region"
         }
     }
 
@@ -27,6 +29,7 @@ enum SourceKind: String, CaseIterable, Identifiable {
         case .display: return "Screen"
         case .window: return "Window"
         case .application: return "App"
+        case .region: return "Region"
         }
     }
 }
@@ -66,6 +69,9 @@ final class RecorderViewModel: ObservableObject {
     @Published var selectedDisplayID: CGDirectDisplayID?
     @Published var selectedWindowID: CGWindowID?
     @Published var selectedAppBundleID: String?
+    /// Chosen region (main-display local points, top-left origin), set by the
+    /// drag selector.
+    @Published var selectedRegion: CGRect?
 
     @Published var cameraEnabled = false
     @Published var selectedCameraID: String?
@@ -97,6 +103,7 @@ final class RecorderViewModel: ObservableObject {
     private let engine = RecorderEngine()
     private let cameraPreview = CameraPreviewController()
     private let annotation = AnnotationOverlayController()
+    private let regionSelector = RegionSelectController()
     private var eventTask: Task<Void, Never>?
 
     init() {
@@ -230,6 +237,15 @@ final class RecorderViewModel: ObservableObject {
         }
     }
 
+    /// Drag-select a screen region; on confirm, switch the source to that region.
+    func selectRegion() {
+        regionSelector.begin { [weak self] rect in
+            guard let self, let rect else { return }
+            self.selectedRegion = rect
+            self.sourceKind = .region
+        }
+    }
+
     /// Pause or resume the recording for real (engine drops samples, timer freezes).
     func togglePause() {
         paused.toggle()
@@ -354,6 +370,9 @@ final class RecorderViewModel: ObservableObject {
         case .application:
             guard let bundleID = selectedAppBundleID else { return nil }
             return .application(bundleID: bundleID)
+        case .region:
+            guard let rect = selectedRegion else { return nil }
+            return .region(displayID: CGMainDisplayID(), rect: rect)
         }
     }
 }

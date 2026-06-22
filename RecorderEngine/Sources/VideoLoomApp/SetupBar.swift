@@ -113,10 +113,10 @@ struct SetupBar: View {
 
     private var screenMenu: some View {
         IconMenu(disabled: model.displays.isEmpty) {
-            SourceIcon(systemName: "display",
-                       detailGlyph: model.sourceKind == .display ? deviceGlyph(selectedDisplayName, fallback: "display") : nil,
+            SourceIcon(systemName: model.sourceKind == .region ? "crop" : "display",
+                       detailGlyph: screenDetailGlyph,
                        accent: Theme.blue,
-                       isActive: model.sourceKind == .display)
+                       isActive: model.sourceKind == .display || model.sourceKind == .region)
         } menu: {
             ForEach(model.displays) { d in
                 Button {
@@ -126,8 +126,29 @@ struct SetupBar: View {
                                    on: model.sourceKind == .display && model.selectedDisplayID == d.id,
                                    glyph: deviceGlyph(d.name, fallback: "display")) }
             }
+            Divider()
+            Button {
+                model.selectRegion()
+            } label: { iconRow(regionMenuTitle, on: model.sourceKind == .region, glyph: "crop") }
         }
         .help("屏幕：\(selectedDisplayName ?? "Built-in")")
+    }
+
+    /// Detail glyph for the screen button: the display type when capturing a
+    /// display, a crop marker for a region, nothing otherwise.
+    private var screenDetailGlyph: String? {
+        switch model.sourceKind {
+        case .display: return deviceGlyph(selectedDisplayName, fallback: "display")
+        case .region: return "crop"
+        default: return nil
+        }
+    }
+
+    private var regionMenuTitle: String {
+        if model.sourceKind == .region, let r = model.selectedRegion {
+            return "区域：\(Int(r.width))×\(Int(r.height))…"
+        }
+        return "选择区域…"
     }
 
     /// Window and application capture merged into one selector. Once a target is
