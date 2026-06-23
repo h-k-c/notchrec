@@ -13,12 +13,17 @@ struct VisualEffectBackground: NSViewRepresentable {
     var material: NSVisualEffectView.Material = .popover
     var blending: NSVisualEffectView.BlendingMode = .behindWindow
 
+    /// Overall opacity of the frost. Below 1 thins the blur so more of the
+    /// wallpaper reads through — the main lever for "more transparent".
+    var glassOpacity: CGFloat = 0.62
+
     func makeNSView(context: Context) -> NSVisualEffectView {
         let view = CapsuleEffectView()
         view.material = material
         view.blendingMode = blending
         view.state = .active
         view.isEmphasized = false
+        view.alphaValue = glassOpacity
         // Light (aqua) glass — the bright Control-Center look shared with Settings,
         // so dark glyphs read on it on any wallpaper.
         view.appearance = NSAppearance(named: .aqua)
@@ -97,9 +102,9 @@ private struct FrostedGlass: ViewModifier {
                     // Just a soft top sheen + a grounding base shade for glass depth.
                     LinearGradient(
                         stops: [
-                            .init(color: .white.opacity(0.22), location: 0.0),
-                            .init(color: .white.opacity(0.05), location: 0.30),
-                            .init(color: .clear, location: 0.50),
+                            .init(color: .white.opacity(0.15), location: 0.0),
+                            .init(color: .white.opacity(0.03), location: 0.28),
+                            .init(color: .clear, location: 0.48),
                         ],
                         startPoint: .top, endPoint: .bottom
                     )
