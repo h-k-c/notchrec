@@ -70,7 +70,23 @@ struct PillGlass: ViewModifier {
     @ViewBuilder
     func body(content: Content) -> some View {
         if #available(macOS 26.0, *) {
-            content.glassEffect(glass, in: Capsule(style: .continuous))
+            content
+                // A whisper-thin always-on surface that does NOT depend on the
+                // Liquid-Glass active state — so when the app loses focus and the
+                // clear glass deactivates, the pill never fully vanishes. Also lifts
+                // contrast a touch so dark glyphs read over busy/dark wallpaper.
+                .background(
+                    Capsule(style: .continuous).fill(.white.opacity(0.07))
+                )
+                // Hairline rim keeps the pill's edge defined even when glass is dim.
+                .overlay(
+                    Capsule(style: .continuous)
+                        .strokeBorder(.white.opacity(0.28), lineWidth: 0.75)
+                )
+                // Subtle glyph shadow so icons/text pop off the transparent glass
+                // regardless of what's behind it.
+                .shadow(color: .black.opacity(0.18), radius: 2, x: 0, y: 0.5)
+                .glassEffect(glass, in: Capsule(style: .continuous))
         } else {
             content.modifier(FrostedGlass())
         }
