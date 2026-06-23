@@ -77,15 +77,17 @@ struct PillGlass: ViewModifier {
                     Capsule(style: .continuous)
                         .strokeBorder(.white.opacity(0.28), lineWidth: 0.75)
                 )
-                // Subtle glyph shadow so icons/text pop off the transparent glass
-                // regardless of what's behind it.
-                .shadow(color: .black.opacity(0.18), radius: 2, x: 0, y: 0.5)
-                .glassEffect(glass, in: Capsule(style: .continuous))
-                // glassEffect (unlike the old NSVisualEffectView) is not a
-                // hit-testable surface, so the gaps between buttons stopped
-                // registering the window drag. An explicit capsule content shape
-                // makes the whole pill draggable again (taps still fall through to
-                // the buttons — the drag needs 6pt of movement to engage).
+                // Glyph shadow so icons/text stay legible against the bare
+                // wallpaper now that there's no glass fill behind them.
+                .shadow(color: .black.opacity(0.28), radius: 2.5, x: 0, y: 0.5)
+                // NOTE: no `.glassEffect` here — even `.clear` Liquid Glass keeps a
+                // faint built-in frost, which read as "still a bit white". This is
+                // genuinely 100% transparent: only the hairline rim + glyphs draw,
+                // the wallpaper shows through completely.
+                //
+                // An explicit capsule content shape keeps the whole (now empty)
+                // pill draggable; taps still fall through to the buttons (the drag
+                // needs 6pt of movement to engage).
                 .contentShape(Capsule(style: .continuous))
         } else {
             content
