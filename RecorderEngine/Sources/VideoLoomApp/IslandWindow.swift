@@ -277,6 +277,12 @@ struct PillHost: View {
                     .onEnded { _ in onDragEnd() }
             )
             .preferredColorScheme(.light)
+            // Force the glass to always render in its *active* appearance. The pill
+            // lives in a non-activating panel, so when another app is frontmost the
+            // window goes inactive and Liquid Glass would dim into a frosted state
+            // ("goes blurry on focus loss"). Pinning controlActiveState keeps it the
+            // same high-transparency look as the system Control Center at all times.
+            .environment(\.controlActiveState, .active)
     }
 
     /// Cache the natural size and hand the window the scaled footprint.
