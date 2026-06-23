@@ -64,19 +64,16 @@ struct VisualEffectBackground: NSViewRepresentable {
 /// live specular highlights, not a frosted blur. Older systems fall back to the
 /// hand-built frosted-vibrancy capsule below.
 struct PillGlass: ViewModifier {
-    /// Optional semantic tint (e.g. red while recording).
-    var tint: Color? = nil
-
     @ViewBuilder
     func body(content: Content) -> some View {
         if #available(macOS 26.0, *) {
             content
-                // Real Apple Liquid Glass — its own translucent body, specular
-                // highlights and edge light provide the glass look + depth (no
-                // hand-built bevel, which previously read as a white bar).
-                .glassEffect(glass, in: Capsule(style: .continuous))
+                // Real Apple Liquid Glass. `.clear` is the most transparent variant
+                // — keeps the glass body/specular but drops the milky white wash
+                // `.regular` carries.
+                .glassEffect(.clear, in: Capsule(style: .continuous))
                 // Layered drop shadow lifts the glass off the wallpaper (the panel
-                // itself draws no shadow), deepening the 3-D float.
+                // itself draws no shadow), giving the 3-D float.
                 .shadow(color: .black.opacity(0.24), radius: 20, x: 0, y: 11)
                 .shadow(color: .black.opacity(0.14), radius: 5, x: 0, y: 2)
                 // glassEffect isn't a hit-testable surface, so an explicit capsule
@@ -89,18 +86,10 @@ struct PillGlass: ViewModifier {
                 .contentShape(Capsule(style: .continuous))
         }
     }
-
-    @available(macOS 26.0, *)
-    private var glass: Glass {
-        // `.clear` — the most transparent Liquid Glass variant: keeps the glass
-        // body/specular but drops the milky white wash `.regular` carries.
-        if let tint { return .clear.tint(tint) }
-        return .clear
-    }
 }
 
 extension View {
-    func pillGlass(tint: Color? = nil) -> some View { modifier(PillGlass(tint: tint)) }
+    func pillGlass() -> some View { modifier(PillGlass()) }
 }
 
 // MARK: - Frosted fallback (macOS < 26)

@@ -14,9 +14,7 @@ enum Theme {
     static let purple   = Color(red: 0.576, green: 0.200, blue: 0.831) // #9333D4
     static let cyan     = Color(red: 0.039, green: 0.569, blue: 0.671) // #0A91AB
 
-    /// Pale blue wash behind an active source icon (`--blue-pale`).
-    static let bluePale = Color(red: 0.376, green: 0.647, blue: 0.980).opacity(0.18)
-    /// Subtle hover fill (`--hover`) — dark wash now that the pill is light glass.
+    /// Subtle hover fill — dark wash on the light glass.
     static let hover    = Color.black.opacity(0.06)
 
     // Ink — glyph/text colours on the light (Control-Center) glass. Deepened so

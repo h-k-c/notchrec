@@ -5,33 +5,13 @@ import CoreGraphics
 import Foundation
 import RecorderEngine
 
-/// The capture-source families the menu-bar UI lets you pick between. Region
-/// selection (drag a rectangle) is engine-supported but not yet surfaced here.
-enum SourceKind: String, CaseIterable, Identifiable {
+/// The capture-source families the pill lets you pick between: a whole display,
+/// a single window, an application, or a drag-selected region.
+enum SourceKind {
     case display
     case window
     case application
     case region
-
-    var id: String { rawValue }
-    var label: String {
-        switch self {
-        case .display: return "Entire Screen"
-        case .window: return "Window"
-        case .application: return "Application"
-        case .region: return "Region"
-        }
-    }
-
-    /// Short label for the compact menu mode buttons.
-    var shortLabel: String {
-        switch self {
-        case .display: return "Screen"
-        case .window: return "Window"
-        case .application: return "App"
-        case .region: return "Region"
-        }
-    }
 }
 
 /// Main-actor bridge between the SwiftUI views and the `RecorderEngine` actor.
@@ -212,7 +192,6 @@ final class RecorderViewModel: ObservableObject {
         if cameraEnabled, selectedCameraID == nil {
             selectedCameraID = cameras.first?.id
         }
-        vlog("toggleCamera -> cameraEnabled=\(cameraEnabled) id=\(selectedCameraID ?? "nil")")
     }
 
     /// One-tap microphone on/off. Turning on picks the first mic if none chosen.
@@ -334,7 +313,6 @@ final class RecorderViewModel: ObservableObject {
 
         // Loom-style camera: show a floating circular preview the screen recorder
         // captures naturally. The engine records the screen only — no burn-in.
-        vlog("start(): cameraEnabled=\(cameraEnabled) selectedCameraID=\(selectedCameraID ?? "nil") cameras=\(cameras.count)")
         if cameraEnabled {
             // Honour the configured bubble size: ratio of the screen's short edge.
             let minEdge = (NSScreen.main?.frame.height ?? 900)

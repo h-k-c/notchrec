@@ -1,22 +1,7 @@
 import AppKit
-import AVFoundation
+@preconcurrency import AVFoundation
 import Foundation
 import RecorderEngine
-
-/// Temporary diagnostics: append a line to /tmp/videoloom.log.
-func vlog(_ message: String) {
-    let line = "[\(Date())] \(message)\n"
-    let url = URL(fileURLWithPath: "/tmp/videoloom.log")
-    if let data = line.data(using: .utf8) {
-        if let handle = try? FileHandle(forWritingTo: url) {
-            handle.seekToEndOfFile()
-            handle.write(data)
-            try? handle.close()
-        } else {
-            try? data.write(to: url)
-        }
-    }
-}
 
 /// A floating, circular, draggable live-camera window shown on screen during
 /// recording (Loom-style). The screen recorder captures it naturally, so the
@@ -45,46 +30,35 @@ final class CameraPreviewController {
         margin: CGFloat = 28,
         on screen: NSScreen? = nil
     ) {
-        vlog("preview.show called deviceID=\(deviceID ?? "nil") corner=\(corner)")
-        guard panel == nil else { vlog("preview.show: panel already exists, bail"); return }
+        guard panel == nil else { return }
 
         // Make sure we're authorized before building the session, otherwise the
         // bubble shows but stays black (and the user never sees a prompt).
         let status = AVCaptureDevice.authorizationStatus(for: .video)
-        vlog("preview.show: auth status=\(status.rawValue)")
         switch status {
         case .authorized:
             break
         case .notDetermined:
+            // First-run grant. Re-show on the default screen once authorized —
+            // `NSScreen` isn't Sendable so we don't carry it into this closure;
+            // the rare first-time case landing on the main screen is fine.
             AVCaptureDevice.requestAccess(for: .video) { [weak self] granted in
-                vlog("preview.show: requestAccess granted=\(granted)")
                 guard granted else { return }
                 DispatchQueue.main.async {
                     self?.show(deviceID: deviceID, corner: corner,
-                               diameter: diameter, margin: margin, on: screen)
+                               diameter: diameter, margin: margin, on: nil)
                 }
             }
             return
         default:
-            vlog("preview.show: NOT authorized, bail")
             return
         }
 
         let session = AVCaptureSession()
-        guard let device = Self.resolveDevice(deviceID) else {
-            vlog("preview.show: resolveDevice returned nil, bail")
-            return
-        }
-        guard let input = try? AVCaptureDeviceInput(device: device) else {
-            vlog("preview.show: AVCaptureDeviceInput failed for \(device.localizedName), bail")
-            return
-        }
-        guard session.canAddInput(input) else {
-            vlog("preview.show: canAddInput false, bail")
-            return
-        }
+        guard let device = Self.resolveDevice(deviceID) else { return }
+        guard let input = try? AVCaptureDeviceInput(device: device) else { return }
+        guard session.canAddInput(input) else { return }
         session.addInput(input)
-        vlog("preview.show: session built with \(device.localizedName)")
 
         let preview = AVCaptureVideoPreviewLayer(session: session)
         preview.videoGravity = .resizeAspectFill
@@ -115,7 +89,6 @@ final class CameraPreviewController {
 
         self.panel = panel
         self.session = session
-        vlog("preview.show: panel ordered front at \(panel.frame)")
         sessionQueue.async { session.startRunning() }
     }
 
