@@ -96,6 +96,11 @@ struct SettingsView: View {
                     GlassSegmented(options: [("H.264", false), ("HEVC", true)],
                                    selection: $model.settings.codecIsHEVC, accent: Theme.video)
                 }
+                settingRow("质量") {
+                    GlassSegmented(
+                        options: [("省空间", VideoQuality.economy), ("均衡", .balanced), ("高质量", .high)],
+                        selection: $model.settings.quality, accent: Theme.video)
+                }
                 settingRow("分辨率") {
                     GlassSegmented(options: [("原始", 1.0), ("75%", 0.75), ("50%", 0.5)],
                                    selection: $model.settings.scale, accent: Theme.video)

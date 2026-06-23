@@ -109,7 +109,8 @@ public actor RecorderEngine {
             let h = resolved.height
             let url = config.makeOutputURL()
             let writer = try MovieWriter(
-                outputURL: url, width: w, height: h, codec: config.codec, fps: config.fps,
+                outputURL: url, width: w, height: h, codec: config.codec,
+                quality: config.quality, fps: config.fps,
                 microphoneEnabled: config.microphone != nil,
                 systemAudioEnabled: config.captureSystemAudio
             )

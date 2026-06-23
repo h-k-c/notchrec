@@ -13,14 +13,21 @@ CONFIG="${1:-release}"
 
 export DEVELOPER_DIR=/Applications/Xcode-beta.app/Contents/Developer
 
-echo "▶︎ Building VideoLoomApp ($CONFIG)…"
-( cd "$PKG_DIR" && swift build -c "$CONFIG" --product VideoLoomApp )
+echo "▶︎ Building VideoLoomApp + VideoLoomPlugin ($CONFIG)…"
+( cd "$PKG_DIR" && swift build -c "$CONFIG" --product VideoLoomApp --product VideoLoomPlugin )
+# swift build may place products under .build/<triple>/<config>/ or .build/<config>/
 BIN="$PKG_DIR/.build/$CONFIG/VideoLoomApp"
+[ -x "$BIN" ] || BIN="$PKG_DIR/.build/arm64-apple-macosx/$CONFIG/VideoLoomApp"
+PLUGIN_BIN="$PKG_DIR/.build/$CONFIG/VideoLoomPlugin"
+[ -x "$PLUGIN_BIN" ] || PLUGIN_BIN="$PKG_DIR/.build/arm64-apple-macosx/$CONFIG/VideoLoomPlugin"
+[ -x "$BIN" ] || { echo "ERROR: VideoLoomApp binary not found"; exit 1; }
+[ -x "$PLUGIN_BIN" ] || { echo "ERROR: VideoLoomPlugin binary not found"; exit 1; }
 
 echo "▶︎ Assembling $APP…"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/VideoLoom"
+cp "$PLUGIN_BIN" "$APP/Contents/MacOS/VideoLoomPlugin"
 
 # App icon (assets/VideoLoom.icns — generated from assets/icon.svg via iconutil)
 ASSETS_DIR="$(cd "$(dirname "$0")/../assets" && pwd)"
@@ -66,6 +73,14 @@ cat > "$ENTITLEMENTS" <<ENT
 ENT
 
 echo "▶︎ Signing…"
+# Sign the plugin binary first with its own identifier so it remains valid
+# when AuraLink extracts and runs it outside this app bundle.
+codesign --force --options runtime \
+    --identifier "com.videoloom.plugin" \
+    --sign "$IDENTITY" \
+    --timestamp=none \
+    "$APP/Contents/MacOS/VideoLoomPlugin"
+# Then sign the outer app bundle (main executable + resources).
 codesign --force --options runtime \
     --entitlements "$ENTITLEMENTS" \
     --identifier "$BUNDLE_ID" \

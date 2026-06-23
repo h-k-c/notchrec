@@ -20,17 +20,14 @@ struct RecordingBar: View {
 
     var body: some View {
         HStack(spacing: 2) {
-            // What's being recorded — the source's app icon or a screen glyph.
+            // Source icon only — no text label.
             SourceIcon(systemName: sourceGlyph, appIcon: sourceIcon, accent: Theme.blue, isActive: true)
 
             PillDivider()
 
-            // The live signal is always present now — the dot + REC/PAUSED is the
-            // heartbeat of the recording state, not something hidden when compact.
             recIndicator
 
-            // Hero timecode: larger while recording so it's the clear focal point.
-            Timecode(seconds: shownElapsed, size: 22)
+            Timecode(seconds: shownElapsed, size: 18)
 
             if !minimized {
                 PillDivider()
@@ -44,7 +41,7 @@ struct RecordingBar: View {
             controls
         }
         .padding(.horizontal, 12)
-        .frame(height: 48)
+        .frame(height: 46)
         // Same neutral glass as the setup bar — no red wash or border (it looked
         // alarming). The recording state reads from the small pulsing dot instead.
         .pillGlass()
@@ -78,6 +75,20 @@ struct RecordingBar: View {
         }
     }
 
+    /// Short text label shown next to the source icon during recording.
+    private var sourceLabel: String? {
+        switch model.sourceKind {
+        case .display:
+            return model.displays.first(where: { $0.id == model.selectedDisplayID })?.name
+        case .region:
+            return "区域"
+        case .application:
+            return model.applications.first(where: { $0.id == model.selectedAppBundleID })?.name
+        case .window:
+            return model.windows.first(where: { $0.id == model.selectedWindowID })?.appName
+        }
+    }
+
     /// Full-colour app icon when a window/app is being recorded.
     private var sourceIcon: NSImage? {
         switch model.sourceKind {
@@ -90,10 +101,8 @@ struct RecordingBar: View {
     }
 
     private var recIndicator: some View {
-        HStack(spacing: 7) {
-            PulsingDot(color: liveColor, pulsing: !paused, size: 10)
-            // The REC/PAUSED word only shows when expanded — when compact the
-            // pulsing dot alone carries the live signal, keeping the bar tight.
+        HStack(spacing: 6) {
+            PulsingDot(color: liveColor, pulsing: !paused, size: 9)
             if !minimized {
                 Text(paused ? "PAUSED" : "REC")
                     .font(.system(size: 11, weight: .bold))
@@ -118,7 +127,7 @@ struct RecordingBar: View {
 
     private var controls: some View {
         HStack(spacing: 1) {
-            CircleControl(systemName: paused ? "play.fill" : "pause.fill", iconSize: 15) {
+            CircleControl(systemName: paused ? "play.fill" : "pause.fill") {
                 model.togglePause()
             }
             CircleControl(systemName: model.micEnabled ? "mic.fill" : "mic.slash.fill") {
@@ -130,10 +139,10 @@ struct RecordingBar: View {
                     model.toggleAnnotate()
                 }
             }
-            CircleControl(systemName: minimized ? "arrow.up.left.and.arrow.down.right" : "minus", iconSize: 15) {
+            CircleControl(systemName: minimized ? "arrow.up.left.and.arrow.down.right" : "minus") {
                 minimized.toggle()
             }
-            CircleControl(systemName: "stop.fill", iconSize: 12, stop: true) {
+            CircleControl(systemName: "stop.fill", stop: true) {
                 model.toggleRecording()
             }
         }

@@ -145,10 +145,8 @@ final class IslandWindow: NSObject, NSWindowDelegate {
         return primary?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
     }
 
-    /// The pill stays put while recording; nothing to collapse. Bring it forward
-    /// so it's never hidden behind the captured app.
-    func setRecording(_ recording: Bool) {
-        panel.orderFrontRegardless()
+    func hide() {
+        panel.orderOut(nil)
     }
 
     // MARK: - Sizing

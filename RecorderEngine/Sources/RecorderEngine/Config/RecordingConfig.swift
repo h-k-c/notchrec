@@ -5,6 +5,22 @@ public enum VideoCodec: Sendable {
     case hevc
 }
 
+/// Output quality preset — controls the bits-per-pixel target fed to the encoder.
+public enum VideoQuality: String, Sendable, CaseIterable {
+    case economy  = "economy"
+    case balanced = "balanced"
+    case high     = "high"
+
+    /// Bits per pixel used to derive the target average bitrate.
+    public var bitsPerPixel: Double {
+        switch self {
+        case .economy:  return 0.05
+        case .balanced: return 0.10
+        case .high:     return 0.18
+        }
+    }
+}
+
 /// How to size the output relative to the captured display.
 public enum ResolutionPolicy: Sendable, Equatable {
     /// Native pixel dimensions of the display.
@@ -20,6 +36,7 @@ public struct RecordingConfig: Sendable {
     public var source: CaptureSource
     public var fps: Int
     public var codec: VideoCodec
+    public var quality: VideoQuality
     public var resolution: ResolutionPolicy
     public var showsCursor: Bool
     public var outputDirectory: URL
@@ -39,6 +56,7 @@ public struct RecordingConfig: Sendable {
         source: CaptureSource = .mainDisplay,
         fps: Int = 30,
         codec: VideoCodec = .h264,
+        quality: VideoQuality = .balanced,
         resolution: ResolutionPolicy = .native,
         showsCursor: Bool = true,
         outputDirectory: URL = FileManager.default.temporaryDirectory,
@@ -50,6 +68,7 @@ public struct RecordingConfig: Sendable {
         self.source = source
         self.fps = fps
         self.codec = codec
+        self.quality = quality
         self.resolution = resolution
         self.showsCursor = showsCursor
         self.outputDirectory = outputDirectory

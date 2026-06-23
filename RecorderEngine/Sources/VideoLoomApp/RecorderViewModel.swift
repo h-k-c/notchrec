@@ -85,6 +85,9 @@ final class RecorderViewModel: ObservableObject {
     /// view can fire the shutter flash even for back-to-back shots.
     @Published private(set) var shotThumbnail: NSImage?
     @Published private(set) var shotToken = 0
+    /// File URL of the most recent screenshot (used to mirror the capture effect
+    /// into the AuraLink island).
+    @Published private(set) var lastShotURL: URL?
 
     private let engine = RecorderEngine()
     private let cameraPreview = CameraPreviewController()
@@ -223,6 +226,7 @@ final class RecorderViewModel: ObservableObject {
         Task {
             do {
                 let url = try await engine.screenshot()
+                lastShotURL = url
                 shotThumbnail = NSImage(contentsOf: url)
                 shotToken &+= 1
                 try? await Task.sleep(nanoseconds: 1_100_000_000)
@@ -326,6 +330,7 @@ final class RecorderViewModel: ObservableObject {
             source: source,
             fps: settings.fps,
             codec: settings.codec,
+            quality: settings.quality,
             resolution: settings.resolution,
             showsCursor: true,
             outputDirectory: settings.outputDirectory,

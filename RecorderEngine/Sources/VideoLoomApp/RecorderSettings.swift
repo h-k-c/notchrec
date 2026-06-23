@@ -7,6 +7,7 @@ import RecorderEngine
 struct RecorderSettings: Equatable {
     var fps: Int
     var codecIsHEVC: Bool
+    var quality: VideoQuality
     /// Output scale relative to native (1.0 = native resolution).
     var scale: Double
     var outputDirectory: URL
@@ -42,6 +43,7 @@ struct RecorderSettings: Equatable {
     static let `default` = RecorderSettings(
         fps: 30,
         codecIsHEVC: false,
+        quality: .balanced,
         scale: 1.0,
         outputDirectory: defaultOutputDirectory,
         bubbleCorner: .bottomRight,
@@ -55,6 +57,7 @@ struct RecorderSettings: Equatable {
     private enum Key {
         static let fps = "fps"
         static let codecIsHEVC = "codecIsHEVC"
+        static let quality = "quality"
         static let scale = "scale"
         static let outputDirectory = "outputDirectoryPath"
         static let bubbleCorner = "bubbleCorner"
@@ -70,6 +73,10 @@ struct RecorderSettings: Equatable {
         }
         if defaults.object(forKey: Key.codecIsHEVC) != nil {
             settings.codecIsHEVC = defaults.bool(forKey: Key.codecIsHEVC)
+        }
+        if let raw = defaults.string(forKey: Key.quality),
+           let q = VideoQuality(rawValue: raw) {
+            settings.quality = q
         }
         if defaults.object(forKey: Key.scale) != nil {
             settings.scale = min(max(defaults.double(forKey: Key.scale), 0.1), 1.0)
@@ -96,6 +103,7 @@ struct RecorderSettings: Equatable {
     func save(to defaults: UserDefaults = .standard) {
         defaults.set(fps, forKey: Key.fps)
         defaults.set(codecIsHEVC, forKey: Key.codecIsHEVC)
+        defaults.set(quality.rawValue, forKey: Key.quality)
         defaults.set(scale, forKey: Key.scale)
         defaults.set(outputDirectory.path, forKey: Key.outputDirectory)
         defaults.set(bubbleCorner.rawValue, forKey: Key.bubbleCorner)
