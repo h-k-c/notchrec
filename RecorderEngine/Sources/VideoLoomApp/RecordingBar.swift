@@ -13,10 +13,9 @@ struct RecordingBar: View {
     @State private var shutterFlash = false
 
     private var paused: Bool { model.paused }
-    /// Drives the breathing "live" border.
-    @State private var breathe = false
 
-    /// Red while live, amber while paused — the colour the whole bar leans into.
+    /// Red while live, amber while paused — used only for the small pulsing dot /
+    /// label, not as a whole-bar wash (which read as alarming).
     private var liveColor: Color { paused ? Theme.orange : Theme.red }
 
     var body: some View {
@@ -46,14 +45,9 @@ struct RecordingBar: View {
         }
         .padding(.horizontal, 12)
         .frame(height: 48)
-        // The glass itself carries the "live" colour as a Liquid-Glass tint.
-        .pillGlass(tint: liveColor.opacity(0.5))
-        // Breathing state border so the pill reads as actively recording.
-        .overlay(
-            Capsule(style: .continuous)
-                .strokeBorder(liveColor.opacity(breathe ? 0.55 : 0.22), lineWidth: 1.5)
-                .allowsHitTesting(false)
-        )
+        // Same neutral glass as the setup bar — no red wash or border (it looked
+        // alarming). The recording state reads from the small pulsing dot instead.
+        .pillGlass()
         // Camera "咔嚓" flash.
         .overlay(
             Capsule(style: .continuous)
@@ -62,8 +56,6 @@ struct RecordingBar: View {
                 .allowsHitTesting(false)
         )
         .animation(Theme.morph, value: minimized)
-        .animation(.easeInOut(duration: 1.3).repeatForever(autoreverses: true), value: breathe)
-        .onAppear { breathe = true }
         .onChange(of: model.shotToken) { _, _ in fireShutter() }
     }
 
