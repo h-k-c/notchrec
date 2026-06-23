@@ -7,7 +7,10 @@ import SwiftUI
 /// vibrancy) that genuinely blurs the desktop behind the window. Clipped to a
 /// capsule via its own mask so the corners stay crisp as the pill resizes.
 struct VisualEffectBackground: NSViewRepresentable {
-    var material: NSVisualEffectView.Material = .underWindowBackground
+    // `.popover` is a light, genuinely translucent material (the wallpaper reads
+    // through) — far less milky than `.underWindowBackground`, closer to the
+    // system Control Center. `state = .active` keeps it identical when unfocused.
+    var material: NSVisualEffectView.Material = .popover
     var blending: NSVisualEffectView.BlendingMode = .behindWindow
 
     func makeNSView(context: Context) -> NSVisualEffectView {
@@ -15,7 +18,7 @@ struct VisualEffectBackground: NSViewRepresentable {
         view.material = material
         view.blendingMode = blending
         view.state = .active
-        view.isEmphasized = true
+        view.isEmphasized = false
         // Light (aqua) glass — the bright Control-Center look shared with Settings,
         // so dark glyphs read on it on any wallpaper.
         view.appearance = NSAppearance(named: .aqua)
@@ -64,27 +67,15 @@ struct VisualEffectBackground: NSViewRepresentable {
 /// live specular highlights, not a frosted blur. Older systems fall back to the
 /// hand-built frosted-vibrancy capsule below.
 struct PillGlass: ViewModifier {
-    @ViewBuilder
     func body(content: Content) -> some View {
-        if #available(macOS 26.0, *) {
-            content
-                // Real Apple Liquid Glass. `.clear` is the most transparent variant
-                // — keeps the glass body/specular but drops the milky white wash
-                // `.regular` carries.
-                .glassEffect(.clear, in: Capsule(style: .continuous))
-                // Layered drop shadow lifts the glass off the wallpaper (the panel
-                // itself draws no shadow), giving the 3-D float.
-                .shadow(color: .black.opacity(0.24), radius: 20, x: 0, y: 11)
-                .shadow(color: .black.opacity(0.14), radius: 5, x: 0, y: 2)
-                // glassEffect isn't a hit-testable surface, so an explicit capsule
-                // content shape keeps the whole pill draggable (taps still fall
-                // through to the buttons — the drag needs 6pt to engage).
-                .contentShape(Capsule(style: .continuous))
-        } else {
-            content
-                .modifier(FrostedGlass())
-                .contentShape(Capsule(style: .continuous))
-        }
+        // Use the NSVisualEffectView path (state = .active + a cleared window
+        // background) rather than SwiftUI `glassEffect`. glassEffect degrades to a
+        // plain blur when the panel goes inactive (Apple bug FB16484811) — an
+        // `NSVisualEffectView` pinned to `.active` does NOT, so the pill keeps the
+        // same look whether or not the app is focused.
+        content
+            .modifier(FrostedGlass())
+            .contentShape(Capsule(style: .continuous))
     }
 }
 
@@ -102,45 +93,41 @@ private struct FrostedGlass: ViewModifier {
             .background(
                 ZStack {
                     VisualEffectBackground()
-                    // Lighter wash than before so the glass actually reads as
-                    // translucent (the wallpaper shows through) rather than a milky
-                    // white decal — but enough to keep dark glyphs legible.
-                    Color.white.opacity(0.08)
-                    // Top-down specular sheen — the light source from above.
+                    // No white wash — let the translucent material carry the look.
+                    // Just a soft top sheen + a grounding base shade for glass depth.
                     LinearGradient(
                         stops: [
-                            .init(color: .white.opacity(0.55), location: 0.0),
-                            .init(color: .white.opacity(0.12), location: 0.34),
-                            .init(color: .clear, location: 0.55),
+                            .init(color: .white.opacity(0.22), location: 0.0),
+                            .init(color: .white.opacity(0.05), location: 0.30),
+                            .init(color: .clear, location: 0.50),
                         ],
                         startPoint: .top, endPoint: .bottom
                     )
-                    // Grounding shade along the base for real glass thickness.
                     LinearGradient(
                         stops: [
-                            .init(color: .clear, location: 0.72),
-                            .init(color: .black.opacity(0.10), location: 1.0),
+                            .init(color: .clear, location: 0.74),
+                            .init(color: .black.opacity(0.08), location: 1.0),
                         ],
                         startPoint: .top, endPoint: .bottom
                     )
                 }
                 .allowsHitTesting(false)
             )
-            // Crisp specular highlight raking the very top edge — the single line
-            // that most sells "glass catching light".
+            // Soft glass-edge rim: gentle top highlight (not a hard white bar),
+            // faint dark line at the bottom for thickness.
             .overlay(
                 Capsule(style: .continuous)
                     .strokeBorder(
                         LinearGradient(
                             stops: [
-                                .init(color: .white.opacity(0.95), location: 0.0),
-                                .init(color: .white.opacity(0.35), location: 0.30),
-                                .init(color: .white.opacity(0.05), location: 0.60),
-                                .init(color: .black.opacity(0.10), location: 1.0),
+                                .init(color: .white.opacity(0.45), location: 0.0),
+                                .init(color: .white.opacity(0.12), location: 0.32),
+                                .init(color: .clear, location: 0.60),
+                                .init(color: .black.opacity(0.12), location: 1.0),
                             ],
                             startPoint: .top, endPoint: .bottom
                         ),
-                        lineWidth: 1.5)
+                        lineWidth: 1)
             )
             .clipShape(Capsule(style: .continuous))
             // Layered elevation: a deep ambient float + a tight contact shadow,
