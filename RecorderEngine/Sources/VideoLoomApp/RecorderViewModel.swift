@@ -69,9 +69,13 @@ final class RecorderViewModel: ObservableObject {
     @Published var selectedDisplayID: CGDirectDisplayID?
     @Published var selectedWindowID: CGWindowID?
     @Published var selectedAppBundleID: String?
-    /// Chosen region (main-display local points, top-left origin), set by the
+    /// Chosen region (host-display local points, top-left origin), set by the
     /// drag selector.
     @Published var selectedRegion: CGRect?
+    /// The display the region was drawn on — recording must crop *this* screen,
+    /// not always the main one (else a region on a secondary display crops the
+    /// primary's wallpaper and you only see the desktop).
+    @Published var selectedRegionDisplayID: CGDirectDisplayID?
 
     @Published var cameraEnabled = false
     @Published var selectedCameraID: String?
@@ -249,11 +253,19 @@ final class RecorderViewModel: ObservableObject {
 
     /// Drag-select a screen region; on confirm, switch the source to that region.
     func selectRegion() {
-        regionSelector.begin { [weak self] rect in
-            guard let self, let rect else { return }
-            self.selectedRegion = rect
+        regionSelector.begin { [weak self] selection in
+            guard let self, let selection else { return }
+            self.selectedRegion = selection.rect
+            self.selectedRegionDisplayID = selection.displayID
             self.sourceKind = .region
         }
+    }
+
+    /// Clear the chosen region and fall back to capturing a whole display.
+    func clearRegion() {
+        selectedRegion = nil
+        selectedRegionDisplayID = nil
+        if sourceKind == .region { sourceKind = .display }
     }
 
     /// Pause or resume the recording for real (engine drops samples, timer freezes).
@@ -382,7 +394,7 @@ final class RecorderViewModel: ObservableObject {
             return .application(bundleID: bundleID)
         case .region:
             guard let rect = selectedRegion else { return nil }
-            return .region(displayID: CGMainDisplayID(), rect: rect)
+            return .region(displayID: selectedRegionDisplayID ?? CGMainDisplayID(), rect: rect)
         }
     }
 }
