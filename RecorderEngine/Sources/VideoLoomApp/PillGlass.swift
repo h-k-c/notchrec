@@ -96,11 +96,11 @@ struct PillGlass: ViewModifier {
 
     @available(macOS 26.0, *)
     private var glass: Glass {
-        // `.regular` is the exact material the system Control Center uses — the
-        // translucent, focus-independent (now that we pin controlActiveState)
-        // Liquid Glass the user wants to match. (`.clear` looked emptier / worse.)
-        if let tint { return .regular.tint(tint) }
-        return .regular
+        // `.clear` — the most transparent Liquid Glass variant (no milky frost).
+        // Combined with the pinned controlActiveState below, it stays fully
+        // transparent at all times instead of frosting over on focus loss.
+        if let tint { return .clear.tint(tint) }
+        return .clear
     }
 }
 
