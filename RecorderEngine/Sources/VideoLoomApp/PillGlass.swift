@@ -59,69 +59,90 @@ struct VisualEffectBackground: NSViewRepresentable {
     }
 }
 
-/// The Liquid-Glass capsule the whole control bar sits on. Built on three
-/// Refactoring-UI / Apple-Liquid-Glass principles:
-///
-///  1. **Light comes from above** — a bright specular highlight rakes the top
-///     edge and fades down; the very bottom carries a faint dark line so the
-///     glass reads as having *thickness* instead of being a flat decal.
-///  2. **Real elevation, layered** — not one harsh drop shadow but two: a soft
-///     ambient shadow for the float, plus a tight contact shadow that grounds it.
-///  3. **Don't wash out the content** — all frost/sheen sits *behind* the glyphs
-///     (in `.background`), never as an overlay that would desaturate them.
+/// The capsule the whole control bar sits on. On macOS 26+ this is **real Apple
+/// Liquid Glass** (`glassEffect`) — genuinely translucent and refractive, with
+/// live specular highlights, not a frosted blur. Older systems fall back to the
+/// hand-built frosted-vibrancy capsule below.
 struct PillGlass: ViewModifier {
+    /// Optional semantic tint (e.g. red while recording).
+    var tint: Color? = nil
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if #available(macOS 26.0, *) {
+            content.glassEffect(glass, in: Capsule(style: .continuous))
+        } else {
+            content.modifier(FrostedGlass())
+        }
+    }
+
+    @available(macOS 26.0, *)
+    private var glass: Glass {
+        if let tint { return .regular.tint(tint) }
+        return .regular
+    }
+}
+
+extension View {
+    func pillGlass(tint: Color? = nil) -> some View { modifier(PillGlass(tint: tint)) }
+}
+
+// MARK: - Frosted fallback (macOS < 26)
+
+/// Pre-Liquid-Glass capsule: native vibrancy + a top specular sheen, a glass-edge
+/// rim and layered elevation shadows. Kept for systems without `glassEffect`.
+private struct FrostedGlass: ViewModifier {
     func body(content: Content) -> some View {
         content
             .background(
                 ZStack {
                     VisualEffectBackground()
-                    // Brighten the frost so dark glyphs stay legible on any wallpaper.
-                    Color.white.opacity(0.14)
-                    // Top-down specular sheen — the light source.
+                    // Lighter wash than before so the glass actually reads as
+                    // translucent (the wallpaper shows through) rather than a milky
+                    // white decal — but enough to keep dark glyphs legible.
+                    Color.white.opacity(0.08)
+                    // Top-down specular sheen — the light source from above.
                     LinearGradient(
                         stops: [
-                            .init(color: .white.opacity(0.42), location: 0.0),
-                            .init(color: .white.opacity(0.08), location: 0.40),
-                            .init(color: .clear, location: 0.62),
+                            .init(color: .white.opacity(0.55), location: 0.0),
+                            .init(color: .white.opacity(0.12), location: 0.34),
+                            .init(color: .clear, location: 0.55),
                         ],
                         startPoint: .top, endPoint: .bottom
                     )
-                    // Faint grounding shade along the base for glass thickness.
+                    // Grounding shade along the base for real glass thickness.
                     LinearGradient(
                         stops: [
-                            .init(color: .clear, location: 0.82),
-                            .init(color: .black.opacity(0.05), location: 1.0),
+                            .init(color: .clear, location: 0.72),
+                            .init(color: .black.opacity(0.10), location: 1.0),
                         ],
                         startPoint: .top, endPoint: .bottom
                     )
                 }
                 .allowsHitTesting(false)
             )
-            // Specular rim: bright on the lit top edge, hairline-faint down the
-            // sides, a whisper of dark at the bottom to seal the glass edge.
+            // Crisp specular highlight raking the very top edge — the single line
+            // that most sells "glass catching light".
             .overlay(
                 Capsule(style: .continuous)
                     .strokeBorder(
                         LinearGradient(
                             stops: [
-                                .init(color: .white.opacity(0.90), location: 0.0),
-                                .init(color: .white.opacity(0.28), location: 0.45),
-                                .init(color: .white.opacity(0.06), location: 0.72),
-                                .init(color: .black.opacity(0.07), location: 1.0),
+                                .init(color: .white.opacity(0.95), location: 0.0),
+                                .init(color: .white.opacity(0.35), location: 0.30),
+                                .init(color: .white.opacity(0.05), location: 0.60),
+                                .init(color: .black.opacity(0.10), location: 1.0),
                             ],
                             startPoint: .top, endPoint: .bottom
                         ),
-                        lineWidth: 1)
+                        lineWidth: 1.5)
             )
             .clipShape(Capsule(style: .continuous))
-            // Layered elevation: ambient float + tight contact shadow.
-            .shadow(color: .black.opacity(0.20), radius: 22, x: 0, y: 11)
-            .shadow(color: .black.opacity(0.12), radius: 4, x: 0, y: 2)
+            // Layered elevation: a deep ambient float + a tight contact shadow,
+            // strong enough to lift the pill clearly off the wallpaper.
+            .shadow(color: .black.opacity(0.30), radius: 30, x: 0, y: 16)
+            .shadow(color: .black.opacity(0.18), radius: 6, x: 0, y: 3)
     }
-}
-
-extension View {
-    func pillGlass() -> some View { modifier(PillGlass()) }
 }
 
 // MARK: - Vertical divider

@@ -46,13 +46,8 @@ struct RecordingBar: View {
         }
         .padding(.horizontal, 12)
         .frame(height: 48)
-        .pillGlass()
-        // "Live" wash — a faint tint of the state colour over the glass.
-        .overlay(
-            Capsule(style: .continuous)
-                .fill(liveColor.opacity(0.07))
-                .allowsHitTesting(false)
-        )
+        // The glass itself carries the "live" colour as a Liquid-Glass tint.
+        .pillGlass(tint: liveColor.opacity(0.5))
         // Breathing state border so the pill reads as actively recording.
         .overlay(
             Capsule(style: .continuous)
