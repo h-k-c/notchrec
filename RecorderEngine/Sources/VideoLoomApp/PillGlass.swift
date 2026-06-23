@@ -87,8 +87,16 @@ struct PillGlass: ViewModifier {
                 // regardless of what's behind it.
                 .shadow(color: .black.opacity(0.18), radius: 2, x: 0, y: 0.5)
                 .glassEffect(glass, in: Capsule(style: .continuous))
+                // glassEffect (unlike the old NSVisualEffectView) is not a
+                // hit-testable surface, so the gaps between buttons stopped
+                // registering the window drag. An explicit capsule content shape
+                // makes the whole pill draggable again (taps still fall through to
+                // the buttons — the drag needs 6pt of movement to engage).
+                .contentShape(Capsule(style: .continuous))
         } else {
-            content.modifier(FrostedGlass())
+            content
+                .modifier(FrostedGlass())
+                .contentShape(Capsule(style: .continuous))
         }
     }
 
