@@ -1,4 +1,5 @@
 import AppKit
+import ObjectiveC.runtime
 import SwiftUI
 
 /// The floating control pill window. A borderless, always-on-top panel hosting
@@ -14,6 +15,7 @@ final class IslandWindow: NSObject, NSWindowDelegate {
     private var didPosition = false
 
     init(model: RecorderViewModel) {
+        _ = FloatingPanel.forceActiveAppearance   // install the runtime override once
         panel = FloatingPanel(
             contentRect: NSRect(x: 0, y: 0, width: 520, height: 96),
             styleMask: [.borderless, .nonactivatingPanel],
@@ -217,6 +219,20 @@ final class IslandWindow: NSObject, NSWindowDelegate {
 private final class FloatingPanel: NSPanel {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
+
+    /// Force this panel to always report an *active* appearance. macOS dims
+    /// vibrancy / Liquid Glass into a plain frosted blur when the host window goes
+    /// inactive — and a non-activating panel goes inactive the instant you click
+    /// another app (Apple bug FB16484811). `hasActiveAppearance` drives that, but
+    /// it isn't overridable in Swift, so we add an override at runtime *scoped to
+    /// this subclass only* (no global AppKit swizzle). Runs once.
+    static let forceActiveAppearance: Void = {
+        let sel = NSSelectorFromString("hasActiveAppearance")
+        guard let base = class_getInstanceMethod(NSWindow.self, sel) else { return }
+        let block: @convention(block) (AnyObject) -> Bool = { _ in true }
+        let imp = imp_implementationWithBlock(block)
+        class_addMethod(FloatingPanel.self, sel, imp, method_getTypeEncoding(base))
+    }()
 }
 
 /// Hosting view that accepts the *first* mouse click. Without this, a
