@@ -22,6 +22,12 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/VideoLoom"
 
+# App icon (assets/VideoLoom.icns — generated from assets/icon.svg via iconutil)
+ASSETS_DIR="$(cd "$(dirname "$0")/../assets" && pwd)"
+if [ -f "$ASSETS_DIR/VideoLoom.icns" ]; then
+    cp "$ASSETS_DIR/VideoLoom.icns" "$APP/Contents/Resources/VideoLoom.icns"
+fi
+
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -31,6 +37,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>CFBundleDisplayName</key>     <string>VideoLoom</string>
     <key>CFBundleIdentifier</key>      <string>$BUNDLE_ID</string>
     <key>CFBundleExecutable</key>      <string>VideoLoom</string>
+    <key>CFBundleIconFile</key>        <string>VideoLoom</string>
     <key>CFBundlePackageType</key>     <string>APPL</string>
     <key>CFBundleShortVersionString</key> <string>0.1.0</string>
     <key>CFBundleVersion</key>         <string>1</string>
