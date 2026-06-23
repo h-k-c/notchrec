@@ -78,8 +78,10 @@ struct PillGlass: ViewModifier {
 
     @available(macOS 26.0, *)
     private var glass: Glass {
-        if let tint { return .regular.tint(tint) }
-        return .regular
+        // `.clear` is the most transparent Liquid Glass variant — the wallpaper
+        // reads right through, no milky frost. (`.regular` was the whiter one.)
+        if let tint { return .clear.tint(tint) }
+        return .clear
     }
 }
 
