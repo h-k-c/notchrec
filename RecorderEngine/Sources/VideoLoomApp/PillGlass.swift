@@ -71,23 +71,41 @@ struct PillGlass: ViewModifier {
     func body(content: Content) -> some View {
         if #available(macOS 26.0, *) {
             content
-                // Hairline rim defines the pill's edge (so it never visually
-                // disappears even when the clear glass is fully transparent).
+                // Directional glass "lip": bright on the lit top edge, fading to a
+                // faint dark line at the bottom. This bevel is what reads as a real
+                // 3-D glass edge (Apple's depth cue) — without filling the body with
+                // any white.
                 .overlay(
                     Capsule(style: .continuous)
-                        .strokeBorder(.white.opacity(0.28), lineWidth: 0.75)
+                        .strokeBorder(
+                            LinearGradient(
+                                stops: [
+                                    .init(color: .white.opacity(0.90), location: 0.0),
+                                    .init(color: .white.opacity(0.30), location: 0.40),
+                                    .init(color: .clear, location: 0.66),
+                                    .init(color: .black.opacity(0.14), location: 1.0),
+                                ],
+                                startPoint: .top, endPoint: .bottom
+                            ),
+                            lineWidth: 1
+                        )
                 )
-                // Glyph shadow so icons/text stay legible against the bare
-                // wallpaper now that there's no glass fill behind them.
-                .shadow(color: .black.opacity(0.28), radius: 2.5, x: 0, y: 0.5)
-                // NOTE: no `.glassEffect` here — even `.clear` Liquid Glass keeps a
-                // faint built-in frost, which read as "still a bit white". This is
-                // genuinely 100% transparent: only the hairline rim + glyphs draw,
-                // the wallpaper shows through completely.
-                //
-                // An explicit capsule content shape keeps the whole (now empty)
-                // pill draggable; taps still fall through to the buttons (the drag
-                // needs 6pt of movement to engage).
+                // Glyph shadow so icons/text stay legible over the transparent glass.
+                .shadow(color: .black.opacity(0.18), radius: 2, x: 0, y: 0.5)
+                .glassEffect(glass, in: Capsule(style: .continuous))
+                // Manual soft drop shadow for the Apple-like float/elevation. A
+                // blurred dark capsule placed *behind* the glass — depth comes from
+                // this shadow + the bevel above, not from any opaque fill, so the
+                // pill stays fully transparent.
+                .background(
+                    Capsule(style: .continuous)
+                        .fill(.black.opacity(0.22))
+                        .blur(radius: 14)
+                        .offset(y: 9)
+                )
+                // glassEffect isn't a hit-testable surface, so an explicit capsule
+                // content shape keeps the whole pill draggable (taps still fall
+                // through to the buttons — the drag needs 6pt to engage).
                 .contentShape(Capsule(style: .continuous))
         } else {
             content
