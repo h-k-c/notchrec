@@ -59,32 +59,64 @@ struct VisualEffectBackground: NSViewRepresentable {
     }
 }
 
-/// The frosted-glass capsule the whole control bar sits on: native vibrancy, a
-/// faint blue-white sheen, a hairline border and a deep ambient shadow.
+/// The Liquid-Glass capsule the whole control bar sits on. Built on three
+/// Refactoring-UI / Apple-Liquid-Glass principles:
+///
+///  1. **Light comes from above** — a bright specular highlight rakes the top
+///     edge and fades down; the very bottom carries a faint dark line so the
+///     glass reads as having *thickness* instead of being a flat decal.
+///  2. **Real elevation, layered** — not one harsh drop shadow but two: a soft
+///     ambient shadow for the float, plus a tight contact shadow that grounds it.
+///  3. **Don't wash out the content** — all frost/sheen sits *behind* the glyphs
+///     (in `.background`), never as an overlay that would desaturate them.
 struct PillGlass: ViewModifier {
     func body(content: Content) -> some View {
         content
-            // All the frost + sheen lives *behind* the content, so it brightens the
-            // glass without washing the colour out of the icons sitting on top.
-            // (Putting the white sheen in an `.overlay` desaturated everything.)
             .background(
                 ZStack {
                     VisualEffectBackground()
-                    Color.white.opacity(0.16)
-                    LinearGradient(colors: [Color.white.opacity(0.28), .clear],
-                                   startPoint: .top, endPoint: .center)
+                    // Brighten the frost so dark glyphs stay legible on any wallpaper.
+                    Color.white.opacity(0.14)
+                    // Top-down specular sheen — the light source.
+                    LinearGradient(
+                        stops: [
+                            .init(color: .white.opacity(0.42), location: 0.0),
+                            .init(color: .white.opacity(0.08), location: 0.40),
+                            .init(color: .clear, location: 0.62),
+                        ],
+                        startPoint: .top, endPoint: .bottom
+                    )
+                    // Faint grounding shade along the base for glass thickness.
+                    LinearGradient(
+                        stops: [
+                            .init(color: .clear, location: 0.82),
+                            .init(color: .black.opacity(0.05), location: 1.0),
+                        ],
+                        startPoint: .top, endPoint: .bottom
+                    )
                 }
                 .allowsHitTesting(false)
             )
-            // Only the hairline rim sits on top — it doesn't cover the glyphs.
+            // Specular rim: bright on the lit top edge, hairline-faint down the
+            // sides, a whisper of dark at the bottom to seal the glass edge.
             .overlay(
                 Capsule(style: .continuous)
                     .strokeBorder(
-                        LinearGradient(colors: [.white.opacity(0.7), .white.opacity(0.15)],
-                                       startPoint: .top, endPoint: .bottom),
+                        LinearGradient(
+                            stops: [
+                                .init(color: .white.opacity(0.90), location: 0.0),
+                                .init(color: .white.opacity(0.28), location: 0.45),
+                                .init(color: .white.opacity(0.06), location: 0.72),
+                                .init(color: .black.opacity(0.07), location: 1.0),
+                            ],
+                            startPoint: .top, endPoint: .bottom
+                        ),
                         lineWidth: 1)
             )
             .clipShape(Capsule(style: .continuous))
+            // Layered elevation: ambient float + tight contact shadow.
+            .shadow(color: .black.opacity(0.20), radius: 22, x: 0, y: 11)
+            .shadow(color: .black.opacity(0.12), radius: 4, x: 0, y: 2)
     }
 }
 

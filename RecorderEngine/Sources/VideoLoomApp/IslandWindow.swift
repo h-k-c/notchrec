@@ -256,7 +256,7 @@ struct PillHost: View {
             // margin let the rectangular window edge clip the capsule into a sharp
             // dark rectangle. This keeps the window comfortably larger than the pill.
             .padding(.horizontal, 60)
-            .padding(.vertical, 24)
+            .padding(.vertical, 40)
             .background(
                 GeometryReader { proxy in
                     Color.clear
