@@ -57,6 +57,10 @@ final class MovieWriter: @unchecked Sendable {
     /// is appended. Optional — the engine uses it to drive duration events.
     var onProgress: (@Sendable (TimeInterval) -> Void)?
 
+    /// Called (on the writer queue) when AVAssetWriter transitions to .failed
+    /// mid-recording. The engine should treat this like a stream error.
+    var onWriterFailure: (@Sendable (Error) -> Void)?
+
     init(
         outputURL: URL,
         width: Int,
@@ -74,13 +78,6 @@ final class MovieWriter: @unchecked Sendable {
             throw WriterError.cannotCreateWriter
         }
         self.writer = writer
-
-        // Write the moov atom incrementally as ~6s movie fragments instead of
-        // only at finish(). For long recordings this means a crash / power loss
-        // leaves a *playable* file (everything up to the last flushed fragment)
-        // rather than a 0-byte, never-finalized stub. Must be set before
-        // startWriting().
-        writer.movieFragmentInterval = CMTime(seconds: 6, preferredTimescale: 600)
 
         let codecType: AVVideoCodecType = (codec == .hevc) ? .hevc : .h264
         let settings: [String: Any] = [
@@ -162,6 +159,7 @@ final class MovieWriter: @unchecked Sendable {
             let buffer = timeOffset == .zero ? sampleBuffer : retimed(sampleBuffer, by: timeOffset)
             guard let buffer else { return }
             videoInput.append(buffer)
+            checkWriterHealth()
             lastVideoOut = out
             recordProgress(at: out)
         }
@@ -175,6 +173,7 @@ final class MovieWriter: @unchecked Sendable {
             guard let out = videoOut(forRaw: rawPTS) else { return }
             guard startSessionIfNeeded(at: out), videoInput.isReadyForMoreMediaData else { return }
             pixelAdaptor.append(pixelBuffer, withPresentationTime: out)
+            checkWriterHealth()
             lastVideoOut = out
             recordProgress(at: out)
         }
@@ -278,6 +277,15 @@ final class MovieWriter: @unchecked Sendable {
             firstPTS = pts
         }
         return true
+    }
+
+    /// Detect AVAssetWriter failure immediately after an append so the engine
+    /// can stop gracefully rather than silently dropping frames until finish().
+    /// Must run on `queue`.
+    private func checkWriterHealth() {
+        guard writer.status == .failed else { return }
+        let err = writer.error ?? WriterError.notWriting(writer.status)
+        onWriterFailure?(err)
     }
 
     /// Track the latest PTS and report elapsed time. Must run on `queue`.

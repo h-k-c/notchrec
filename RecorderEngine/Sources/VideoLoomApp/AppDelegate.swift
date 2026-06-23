@@ -26,6 +26,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         island.show()
+
+        // SwiftUI's Settings scene restores its window independently of the
+        // macOS state-restoration system, so ApplePersistenceIgnoreState alone
+        // isn't enough. Close every non-panel window after launch — the pill is
+        // an NSPanel, so it's safe; everything else (Settings, etc.) goes away.
+        DispatchQueue.main.async {
+            for w in NSApp.windows where !(w is NSPanel) { w.close() }
+        }
+
         NotificationService.requestAuthorization()
 
         // ⌘⇧R toggles recording from anywhere.

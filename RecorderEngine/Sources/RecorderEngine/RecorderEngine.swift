@@ -177,6 +177,9 @@ public actor RecorderEngine {
                 }
             )
 
+            writer.onWriterFailure = { [weak self] error in
+                Task { await self?.handleStreamError(error) }
+            }
             self.writer = writer
             self.audioCapturer = mic
             self.capturer = capturer

@@ -123,8 +123,6 @@ struct PillGlass: ViewModifier {
         if #available(macOS 26.0, *) {
             content
                 .glassEffect(.clear, in: Capsule(style: .continuous))
-                .shadow(color: .black.opacity(0.24), radius: 20, x: 0, y: 11)
-                .shadow(color: .black.opacity(0.14), radius: 5, x: 0, y: 2)
                 .contentShape(Capsule(style: .continuous))
         } else {
             content
