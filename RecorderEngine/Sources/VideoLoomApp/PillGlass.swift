@@ -59,16 +59,20 @@ struct VisualEffectBackground: NSViewRepresentable {
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             NotificationCenter.default.removeObserver(self)
-            guard let w = window else { return }
-            let names: [NSNotification.Name] = [
-                NSWindow.didResignKeyNotification,
-                NSWindow.didResignMainNotification,
-                NSWindow.didBecomeKeyNotification,
-                NSWindow.didBecomeMainNotification,
-            ]
-            for name in names {
+            // App-level: fires when another app comes to front / our app returns.
+            // This is the signal NSVisualEffectView actually reacts to internally.
+            for name in [NSApplication.didResignActiveNotification,
+                         NSApplication.didBecomeActiveNotification] {
                 NotificationCenter.default.addObserver(
-                    self, selector: #selector(pinActive), name: name, object: w)
+                    self, selector: #selector(pinActive), name: name, object: nil)
+            }
+            // Window-level backup for key transitions.
+            if let w = window {
+                for name in [NSWindow.didResignKeyNotification,
+                             NSWindow.didBecomeKeyNotification] {
+                    NotificationCenter.default.addObserver(
+                        self, selector: #selector(pinActive), name: name, object: w)
+                }
             }
         }
 
@@ -82,15 +86,18 @@ struct VisualEffectBackground: NSViewRepresentable {
         // focus transition. Without this, WindowServer flattens the layer tree
         // ~1 s after the window becomes inactive, killing the real-time blur.
         private func keepBackdropLayerAlive() {
-            guard let sublayers = layer?.sublayers else { return }
-            for sub in sublayers where NSStringFromClass(type(of: sub)).contains("Backdrop") {
-                CATransaction.begin()
-                CATransaction.setDisableActions(true)
-                sub.setValue(true, forKey: "windowServerAware")
-                sub.setValue(false, forKey: "allowsInPlaceFiltering")
-                CATransaction.commit()
-                break
+            guard let root = layer else { return }
+            func findBackdrop(_ l: CALayer) -> CALayer? {
+                if NSStringFromClass(type(of: l)).contains("Backdrop") { return l }
+                for sub in l.sublayers ?? [] { if let hit = findBackdrop(sub) { return hit } }
+                return nil
             }
+            guard let backdrop = findBackdrop(root) else { return }
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            backdrop.setValue(true, forKey: "windowServerAware")
+            backdrop.setValue(false, forKey: "allowsInPlaceFiltering")
+            CATransaction.commit()
         }
 
         private static func capsuleMask(height: CGFloat) -> NSImage {
@@ -107,26 +114,17 @@ struct VisualEffectBackground: NSViewRepresentable {
     }
 }
 
-/// The capsule the whole control bar sits on. On macOS 26+ this is **real Apple
-/// Liquid Glass** (`glassEffect`) — genuinely translucent and refractive, with
-/// live specular highlights, not a frosted blur. Older systems fall back to the
-/// hand-built frosted-vibrancy capsule below.
+/// The capsule the whole control bar sits on. macOS 26+ uses real Liquid Glass
+/// (`glassEffect`). The window is set to .popUpMenu level to keep WindowServer
+/// treating it as an always-active surface (same tier as system popovers).
 struct PillGlass: ViewModifier {
     @ViewBuilder
     func body(content: Content) -> some View {
         if #available(macOS 26.0, *) {
             content
-                // Real Apple Liquid Glass. `.clear` is the most transparent variant
-                // — keeps the glass body/specular but drops the milky white wash
-                // `.regular` carries.
                 .glassEffect(.clear, in: Capsule(style: .continuous))
-                // Layered drop shadow lifts the glass off the wallpaper (the panel
-                // itself draws no shadow), giving the 3-D float.
                 .shadow(color: .black.opacity(0.24), radius: 20, x: 0, y: 11)
                 .shadow(color: .black.opacity(0.14), radius: 5, x: 0, y: 2)
-                // glassEffect isn't a hit-testable surface, so an explicit capsule
-                // content shape keeps the whole pill draggable (taps still fall
-                // through to the buttons — the drag needs 6pt to engage).
                 .contentShape(Capsule(style: .continuous))
         } else {
             content

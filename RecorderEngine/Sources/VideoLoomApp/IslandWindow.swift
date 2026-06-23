@@ -21,7 +21,11 @@ final class IslandWindow: NSObject, NSWindowDelegate {
             defer: false
         )
         panel.isFloatingPanel = true
-        panel.level = .floating
+        // .popUpMenu (101) puts the pill at the same level as system popup menus.
+        // At this level WindowServer may exempt the window from inactive-glass
+        // treatment — the hypothesis is that high-level windows (Control Center,
+        // Spotlight) always render glassEffect as active because of their level.
+        panel.level = .popUpMenu
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = false                       // SwiftUI draws the pill's shadow.
@@ -217,6 +221,11 @@ final class IslandWindow: NSObject, NSWindowDelegate {
 private final class FloatingPanel: NSPanel {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
+    // NSVisualEffectView reads window.isKeyWindow to pick active vs inactive
+    // material recipe. Since this panel is .nonactivating it resigns key the
+    // moment another app activates — causing the glass to visually degrade.
+    // Always returning true keeps the material locked to its active variant.
+    override var isKeyWindow: Bool { true }
 }
 
 /// Hosting view that accepts the *first* mouse click. Without this, a
@@ -226,7 +235,18 @@ private final class FloatingPanel: NSPanel {
 private final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
-    required init(rootView: Content) { super.init(rootView: rootView) }
+    // glassEffect reads the hosting view's effective appearance to decide
+    // active vs inactive rendering. Pin it to aqua so focus loss never
+    // triggers the degraded look.
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        appearance = NSAppearance(named: .aqua)
+    }
+
+    required init(rootView: Content) {
+        super.init(rootView: rootView)
+        appearance = NSAppearance(named: .aqua)
+    }
     @available(*, unavailable) @MainActor required dynamic init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
     }

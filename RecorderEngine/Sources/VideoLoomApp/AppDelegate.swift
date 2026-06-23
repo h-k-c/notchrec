@@ -17,6 +17,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let hotKey = HotKeyCenter()
     private var cancellables = Set<AnyCancellable>()
 
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        // Block macOS from restoring windows saved in previous sessions.
+        // As a menu-bar-only app the only window we ever show is the pill —
+        // we manage its lifecycle ourselves, not via state restoration.
+        UserDefaults.standard.set(true, forKey: "ApplePersistenceIgnoreState")
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         island.show()
         NotificationService.requestAuthorization()
