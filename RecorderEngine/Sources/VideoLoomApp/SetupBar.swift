@@ -131,30 +131,21 @@ struct SetupBar: View {
         .help("屏幕：\(selectedDisplayName ?? "Built-in")")
     }
 
-    /// Region capture, broken out as its own control (separate from whole-screen
-    /// display capture). Picking "选择区域…" drops the drag selector; once a region
-    /// is set the menu shows its size and lets you re-select or clear it.
+    /// Region capture — a single action, so it's a plain button: tap to drag out
+    /// a region (re-tapping re-selects). The selection box itself handles moving,
+    /// resizing and clearing (Esc), so there's no menu.
     private var regionMenu: some View {
-        IconMenu(disabled: model.displays.isEmpty) {
+        Button {
+            model.selectRegion()
+        } label: {
             SourceIcon(systemName: "crop",
                        detailGlyph: model.sourceKind == .region ? "viewfinder" : nil,
                        accent: Theme.cyan,
                        isActive: model.sourceKind == .region)
-        } menu: {
-            Button {
-                model.selectRegion()
-            } label: { iconRow(model.selectedRegion == nil ? "选择区域…" : "重新选择…",
-                               on: false, glyph: "crop") }
-            if let r = model.selectedRegion {
-                Button {
-                    model.sourceKind = .region
-                } label: { iconRow("区域：\(Int(r.width))×\(Int(r.height))",
-                                   on: model.sourceKind == .region, glyph: "viewfinder") }
-                Divider()
-                Button { model.clearRegion() } label: { iconRow("清除区域", on: false, glyph: "xmark") }
-            }
         }
-        .help(model.sourceKind == .region ? "区域录制" : "选择录制区域")
+        .buttonStyle(.plain)
+        .disabled(model.displays.isEmpty)
+        .help(model.sourceKind == .region ? "区域录制（点按重新框选）" : "框选录制区域")
     }
 
     /// Window and application capture merged into one selector. Once a target is
