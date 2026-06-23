@@ -92,12 +92,10 @@ struct PillGlass: ViewModifier {
 
     @available(macOS 26.0, *)
     private var glass: Glass {
-        // `.regular` — real Apple Liquid Glass, the same material as the system
-        // Control Center: translucent with live specular/refraction. (It's already
-        // a frosted material, so the inactive-window degradation bug is barely
-        // perceptible — unlike `.clear`, which jumped from fully clear to frost.)
-        if let tint { return .regular.tint(tint) }
-        return .regular
+        // `.clear` — the most transparent Liquid Glass variant: keeps the glass
+        // body/specular but drops the milky white wash `.regular` carries.
+        if let tint { return .clear.tint(tint) }
+        return .clear
     }
 }
 
