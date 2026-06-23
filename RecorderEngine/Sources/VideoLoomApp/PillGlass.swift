@@ -80,10 +80,13 @@ struct PillGlass: ViewModifier {
                         .strokeBorder(
                             LinearGradient(
                                 stops: [
-                                    .init(color: .white.opacity(0.90), location: 0.0),
-                                    .init(color: .white.opacity(0.30), location: 0.40),
-                                    .init(color: .clear, location: 0.66),
-                                    .init(color: .black.opacity(0.14), location: 1.0),
+                                    // Softer top highlight so it reads as a curved
+                                    // glass edge catching light, not a flat white bar.
+                                    .init(color: .white.opacity(0.50), location: 0.0),
+                                    .init(color: .white.opacity(0.14), location: 0.30),
+                                    .init(color: .clear, location: 0.55),
+                                    // Deeper bottom line = thicker-looking glass lip.
+                                    .init(color: .black.opacity(0.20), location: 1.0),
                                 ],
                                 startPoint: .top, endPoint: .bottom
                             ),
@@ -92,16 +95,26 @@ struct PillGlass: ViewModifier {
                 )
                 // Glyph shadow so icons/text stay legible over the transparent glass.
                 .shadow(color: .black.opacity(0.18), radius: 2, x: 0, y: 0.5)
-                .glassEffect(glass, in: Capsule(style: .continuous))
-                // Manual soft drop shadow for the Apple-like float/elevation. A
-                // blurred dark capsule placed *behind* the glass — depth comes from
-                // this shadow + the bevel above, not from any opaque fill, so the
-                // pill stays fully transparent.
+                // NOTE: deliberately NO `.glassEffect`. In a non-activating panel
+                // Liquid Glass degrades to a plain frosted blur the moment the app
+                // loses focus (Apple bug FB16484811) — that was the "goes blurry on
+                // focus loss". With no glass material there's nothing to dim, so the
+                // pill stays identical and fully transparent at all times; depth
+                // comes entirely from the bevel above + the drop shadow below.
+                // Manual layered drop shadow for Apple-like float/elevation — depth
+                // comes from these shadows + the bevel above, not from any opaque
+                // fill, so the pill stays fully transparent.
                 .background(
-                    Capsule(style: .continuous)
-                        .fill(.black.opacity(0.22))
-                        .blur(radius: 14)
-                        .offset(y: 9)
+                    ZStack {
+                        Capsule(style: .continuous)
+                            .fill(.black.opacity(0.30))
+                            .blur(radius: 22)
+                            .offset(y: 14)
+                        Capsule(style: .continuous)
+                            .fill(.black.opacity(0.18))
+                            .blur(radius: 6)
+                            .offset(y: 4)
+                    }
                 )
                 // glassEffect isn't a hit-testable surface, so an explicit capsule
                 // content shape keeps the whole pill draggable (taps still fall

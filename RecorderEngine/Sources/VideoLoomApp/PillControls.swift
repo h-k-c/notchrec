@@ -29,7 +29,7 @@ struct SourceIcon: View {
     private var glyphColor: Color {
         if isActive { return accent }
         if hovering { return restAccent ? accent : Theme.ink }
-        return restAccent ? accent.opacity(0.85) : Theme.inkDim
+        return restAccent ? accent : Theme.inkDim
     }
 
     var body: some View {

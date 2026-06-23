@@ -4,27 +4,29 @@ import SwiftUI
 /// capsule (Control-Center style) with dark "ink" glyphs and per-category accent
 /// colours.
 enum Theme {
-    // Palette — matches the widget's CSS custom properties.
-    static let blue     = Color(red: 0.231, green: 0.510, blue: 0.965) // #3B82F6
-    static let blueLt   = Color(red: 0.376, green: 0.647, blue: 0.980) // #60A5FA
-    static let red      = Color(red: 1.000, green: 0.231, blue: 0.188) // #FF3B30
-    static let orange   = Color(red: 1.000, green: 0.624, blue: 0.039) // #FF9F0A
-    static let green    = Color(red: 0.204, green: 0.816, blue: 0.345) // #34D058
-    static let purple   = Color(red: 0.686, green: 0.322, blue: 0.871) // #AF52DE
-    static let cyan     = Color(red: 0.188, green: 0.690, blue: 0.780) // #30B0C7
+    // Palette — deepened/saturated so coloured glyphs stay rich and legible on the
+    // fully-transparent glass (was a paler iOS-system set).
+    static let blue     = Color(red: 0.145, green: 0.388, blue: 0.922) // #2563EB
+    static let blueLt   = Color(red: 0.231, green: 0.510, blue: 0.965) // #3B82F6
+    static let red      = Color(red: 0.898, green: 0.149, blue: 0.137) // #E52623
+    static let orange   = Color(red: 0.918, green: 0.529, blue: 0.000) // #EA8700
+    static let green    = Color(red: 0.122, green: 0.639, blue: 0.271) // #1FA345
+    static let purple   = Color(red: 0.576, green: 0.200, blue: 0.831) // #9333D4
+    static let cyan     = Color(red: 0.039, green: 0.569, blue: 0.671) // #0A91AB
 
     /// Pale blue wash behind an active source icon (`--blue-pale`).
     static let bluePale = Color(red: 0.376, green: 0.647, blue: 0.980).opacity(0.18)
     /// Subtle hover fill (`--hover`) — dark wash now that the pill is light glass.
     static let hover    = Color.black.opacity(0.06)
 
-    // Ink — glyph/text colours on the light (Control-Center) glass.
+    // Ink — glyph/text colours on the light (Control-Center) glass. Deepened so
+    // glyphs read strongly on the now fully-transparent glass.
     /// Primary glyph (active hover / key text).
-    static let ink      = Color.black.opacity(0.82)
+    static let ink      = Color.black.opacity(0.92)
     /// Dimmed glyph (inactive controls).
-    static let inkDim   = Color.black.opacity(0.45)
+    static let inkDim   = Color.black.opacity(0.62)
     /// Hairline separators on light glass.
-    static let divider  = Color.black.opacity(0.12)
+    static let divider  = Color.black.opacity(0.16)
 
     // Category accents reused by the Settings window.
     static let screen = blue
