@@ -71,51 +71,14 @@ struct PillGlass: ViewModifier {
     func body(content: Content) -> some View {
         if #available(macOS 26.0, *) {
             content
-                // Directional glass "lip": bright on the lit top edge, fading to a
-                // faint dark line at the bottom. This bevel is what reads as a real
-                // 3-D glass edge (Apple's depth cue) — without filling the body with
-                // any white.
-                .overlay(
-                    Capsule(style: .continuous)
-                        .strokeBorder(
-                            LinearGradient(
-                                stops: [
-                                    // Softer top highlight so it reads as a curved
-                                    // glass edge catching light, not a flat white bar.
-                                    .init(color: .white.opacity(0.50), location: 0.0),
-                                    .init(color: .white.opacity(0.14), location: 0.30),
-                                    .init(color: .clear, location: 0.55),
-                                    // Deeper bottom line = thicker-looking glass lip.
-                                    .init(color: .black.opacity(0.20), location: 1.0),
-                                ],
-                                startPoint: .top, endPoint: .bottom
-                            ),
-                            lineWidth: 1
-                        )
-                )
-                // Glyph shadow so icons/text stay legible over the transparent glass.
-                .shadow(color: .black.opacity(0.18), radius: 2, x: 0, y: 0.5)
-                // NOTE: deliberately NO `.glassEffect`. In a non-activating panel
-                // Liquid Glass degrades to a plain frosted blur the moment the app
-                // loses focus (Apple bug FB16484811) — that was the "goes blurry on
-                // focus loss". With no glass material there's nothing to dim, so the
-                // pill stays identical and fully transparent at all times; depth
-                // comes entirely from the bevel above + the drop shadow below.
-                // Manual layered drop shadow for Apple-like float/elevation — depth
-                // comes from these shadows + the bevel above, not from any opaque
-                // fill, so the pill stays fully transparent.
-                .background(
-                    ZStack {
-                        Capsule(style: .continuous)
-                            .fill(.black.opacity(0.30))
-                            .blur(radius: 22)
-                            .offset(y: 14)
-                        Capsule(style: .continuous)
-                            .fill(.black.opacity(0.18))
-                            .blur(radius: 6)
-                            .offset(y: 4)
-                    }
-                )
+                // Real Apple Liquid Glass — its own translucent body, specular
+                // highlights and edge light provide the glass look + depth (no
+                // hand-built bevel, which previously read as a white bar).
+                .glassEffect(glass, in: Capsule(style: .continuous))
+                // Layered drop shadow lifts the glass off the wallpaper (the panel
+                // itself draws no shadow), deepening the 3-D float.
+                .shadow(color: .black.opacity(0.24), radius: 20, x: 0, y: 11)
+                .shadow(color: .black.opacity(0.14), radius: 5, x: 0, y: 2)
                 // glassEffect isn't a hit-testable surface, so an explicit capsule
                 // content shape keeps the whole pill draggable (taps still fall
                 // through to the buttons — the drag needs 6pt to engage).
@@ -129,11 +92,12 @@ struct PillGlass: ViewModifier {
 
     @available(macOS 26.0, *)
     private var glass: Glass {
-        // `.clear` — the most transparent Liquid Glass variant (no milky frost).
-        // Combined with the pinned controlActiveState below, it stays fully
-        // transparent at all times instead of frosting over on focus loss.
-        if let tint { return .clear.tint(tint) }
-        return .clear
+        // `.regular` — real Apple Liquid Glass, the same material as the system
+        // Control Center: translucent with live specular/refraction. (It's already
+        // a frosted material, so the inactive-window degradation bug is barely
+        // perceptible — unlike `.clear`, which jumped from fully clear to frost.)
+        if let tint { return .regular.tint(tint) }
+        return .regular
     }
 }
 
