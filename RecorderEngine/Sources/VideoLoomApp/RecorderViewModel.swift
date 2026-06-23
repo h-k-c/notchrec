@@ -65,7 +65,9 @@ final class RecorderViewModel: ObservableObject {
     @Published private(set) var microphones: [DeviceInfo] = []
 
     // User selections.
-    @Published var sourceKind: SourceKind = .display
+    @Published var sourceKind: SourceKind = .display {
+        didSet { if sourceKind != oldValue { syncRegionIndicator() } }
+    }
     @Published var selectedDisplayID: CGDirectDisplayID?
     @Published var selectedWindowID: CGWindowID?
     @Published var selectedAppBundleID: String?
@@ -129,6 +131,7 @@ final class RecorderViewModel: ObservableObject {
                 switch event {
                 case .stateChanged(let newState):
                     self.state = newState
+                    self.syncRegionIndicator()
                     if case .error(let message) = newState {
                         self.endOverlays()
                         self.showError(message)
@@ -251,13 +254,16 @@ final class RecorderViewModel: ObservableObject {
         }
     }
 
-    /// Drag-select a screen region; on confirm, switch the source to that region.
+    /// Drag-select a screen region; on confirm, switch the source to that region
+    /// and leave a movable outline on it.
     func selectRegion() {
-        regionSelector.begin { [weak self] selection in
+        regionSelector.onCancelIndicator = { [weak self] in self?.clearRegion() }
+        regionSelector.beginSelection { [weak self] selection in
             guard let self, let selection else { return }
             self.selectedRegion = selection.rect
             self.selectedRegionDisplayID = selection.displayID
-            self.sourceKind = .region
+            self.sourceKind = .region          // didSet won't fire if already .region…
+            self.syncRegionIndicator()          // …so sync explicitly too.
         }
     }
 
@@ -265,7 +271,27 @@ final class RecorderViewModel: ObservableObject {
     func clearRegion() {
         selectedRegion = nil
         selectedRegionDisplayID = nil
+        regionSelector.clearIndicator()
         if sourceKind == .region { sourceKind = .display }
+    }
+
+    /// Keep the persistent region outline in sync with the current source/state:
+    /// visible only when a region is the armed source and we're not recording
+    /// (so the outline never ends up in the recording).
+    private func syncRegionIndicator() {
+        let recording: Bool
+        switch state {
+        case .recording, .preparing, .stopping: recording = true
+        default: recording = false
+        }
+        if sourceKind == .region, let rect = selectedRegion, let id = selectedRegionDisplayID, !recording {
+            regionSelector.showIndicator(.init(displayID: id, rect: rect)) { [weak self] sel in
+                self?.selectedRegion = sel.rect
+                self?.selectedRegionDisplayID = sel.displayID
+            }
+        } else {
+            regionSelector.hideIndicator()
+        }
     }
 
     /// Pause or resume the recording for real (engine drops samples, timer freezes).
