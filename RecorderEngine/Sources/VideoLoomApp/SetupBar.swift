@@ -117,7 +117,8 @@ struct SetupBar: View {
             SourceIcon(systemName: "display",
                        detailGlyph: model.sourceKind == .display ? deviceGlyph(selectedDisplayName, fallback: "display") : nil,
                        accent: Theme.blue,
-                       isActive: model.sourceKind == .display)
+                       isActive: model.sourceKind == .display,
+                       restAccent: true)
         } menu: {
             ForEach(model.displays) { d in
                 Button {
@@ -141,7 +142,8 @@ struct SetupBar: View {
             SourceIcon(systemName: "crop",
                        detailGlyph: model.sourceKind == .region ? "viewfinder" : nil,
                        accent: Theme.cyan,
-                       isActive: model.sourceKind == .region)
+                       isActive: model.sourceKind == .region,
+                       restAccent: true)
         }
         .buttonStyle(.plain)
         .disabled(model.displays.isEmpty)
@@ -155,7 +157,8 @@ struct SetupBar: View {
             SourceIcon(systemName: "macwindow.on.rectangle",
                        appIcon: windowAppIcon,
                        accent: Theme.purple,
-                       isActive: isWindowApp)
+                       isActive: isWindowApp,
+                       restAccent: true)
         } menu: {
             Section("应用") {
                 if model.applications.isEmpty { Text("无应用") }

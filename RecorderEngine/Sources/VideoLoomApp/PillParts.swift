@@ -3,27 +3,40 @@ import SwiftUI
 
 // MARK: - Small pieces
 
-/// Breathing record dot (`@keyframes breathe`).
+/// Breathing record dot with a soft halo ring that pulses outward — the "live"
+/// signal. The core dot stays solid; the halo expands and fades so the eye is
+/// drawn to it without it flickering distractingly.
 struct PulsingDot: View {
     let color: Color
     let pulsing: Bool
+    var size: CGFloat = 9
     @State private var on = false
 
     var body: some View {
-        Circle()
-            .fill(color)
-            .frame(width: 9, height: 9)
-            .scaleEffect(pulsing && on ? 0.68 : 1)
-            .opacity(pulsing && on ? 0.4 : 1)
-            .animation(pulsing ? .easeInOut(duration: 0.95).repeatForever(autoreverses: true) : .default,
-                       value: on)
-            .onAppear { on = true }
+        ZStack {
+            // Expanding halo (recording only).
+            Circle()
+                .fill(color)
+                .frame(width: size, height: size)
+                .scaleEffect(pulsing && on ? 2.4 : 1)
+                .opacity(pulsing && on ? 0 : 0.45)
+            // Solid core with a faint breath.
+            Circle()
+                .fill(color)
+                .frame(width: size, height: size)
+                .scaleEffect(pulsing && on ? 0.82 : 1)
+        }
+        .animation(pulsing ? .easeOut(duration: 1.1).repeatForever(autoreverses: false) : .default,
+                   value: on)
+        .onAppear { on = true }
     }
 }
 
 /// Monospaced HH:MM:SS timer.
 struct Timecode: View {
     let seconds: TimeInterval
+    var size: CGFloat = 19
+    var tint: Color = Theme.ink
 
     var body: some View {
         let total = Int(seconds)
@@ -31,8 +44,8 @@ struct Timecode: View {
         HStack(spacing: 0) {
             digits(h); sep(); digits(m); sep(); digits(s)
         }
-        .font(.system(size: 19, weight: .medium, design: .monospaced))
-        .foregroundStyle(Theme.ink)
+        .font(.system(size: size, weight: .semibold, design: .monospaced))
+        .foregroundStyle(tint)
         .padding(.horizontal, 6)
         .monospacedDigit()
         // The "jump" — digits roll over with an elastic spring as they change.
@@ -44,13 +57,16 @@ struct Timecode: View {
         Text(String(format: "%02d", v))
     }
     private func sep() -> some View {
-        Text(":").foregroundStyle(Color.black.opacity(0.3)).padding(.horizontal, 1)
+        Text(":").foregroundStyle(tint.opacity(0.35)).padding(.horizontal, 1)
     }
 }
 
-/// Animated mic level meter — four bars rising and falling while live.
+/// Live mic waveform — a centred, mirror-symmetric run of bars that ripple like a
+/// real level meter. Currently driven by layered sine motion (not the actual
+/// audio signal); wiring real mic power is a follow-up.
 struct MicMeter: View {
     let active: Bool
+    var bars: Int = 9
 
     var body: some View {
         HStack(spacing: 6) {
@@ -59,20 +75,29 @@ struct MicMeter: View {
                 .foregroundStyle(active ? Theme.green : Theme.red.opacity(0.7))
             TimelineView(.animation) { ctx in
                 let t = ctx.date.timeIntervalSinceReferenceDate
-                HStack(alignment: .bottom, spacing: 2.5) {
-                    ForEach(0..<4, id: \.self) { i in
-                        let h = active
-                            ? 4 + 11 * abs(sin(t * 3 + Double(i) * 0.9))
-                            : 3
+                HStack(alignment: .center, spacing: 2.5) {
+                    ForEach(0..<bars, id: \.self) { i in
                         Capsule()
-                            .fill(active ? Theme.green : Color.black.opacity(0.18))
-                            .frame(width: 3, height: h)
+                            .fill(active ? Theme.green : Color.black.opacity(0.16))
+                            .frame(width: 3, height: barHeight(i, t))
                     }
                 }
-                .frame(height: 18, alignment: .bottom)
+                .frame(height: 20, alignment: .center)
             }
         }
         .padding(.horizontal, 5)
+        .animation(.easeInOut(duration: 0.3), value: active)
+    }
+
+    /// Taller in the middle (envelope) with two overlaid sine waves for an organic
+    /// ripple; flat minimum when muted.
+    private func barHeight(_ i: Int, _ t: Double) -> CGFloat {
+        guard active else { return 3 }
+        let mid = Double(bars - 1) / 2
+        let envelope = 1 - abs(Double(i) - mid) / (mid + 1) * 0.55
+        let wave = abs(sin(t * 4.2 + Double(i) * 0.7)) * 0.7
+                 + abs(sin(t * 2.3 + Double(i) * 1.3)) * 0.3
+        return 3 + CGFloat(16 * envelope * wave)
     }
 }
 

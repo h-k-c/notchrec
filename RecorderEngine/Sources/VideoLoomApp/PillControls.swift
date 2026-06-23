@@ -15,16 +15,28 @@ struct SourceIcon: View {
     var accent: Color = Theme.blueLt
     var isActive: Bool = false
     var iconSize: CGFloat = 15
+    /// When true, the glyph keeps a soft wash of its `accent` even at rest (used by
+    /// the mutually-exclusive source selectors, so the toolbar reads as a colour
+    /// palette instead of a row of grey). On/off device toggles leave this off so
+    /// an *off* control still reads as muted, not lit.
+    var restAccent: Bool = false
 
     @State private var hovering = false
 
     private var hasDetail: Bool { appIcon != nil || detailGlyph != nil }
 
+    /// Glyph colour across rest / hover / active.
+    private var glyphColor: Color {
+        if isActive { return accent }
+        if hovering { return restAccent ? accent : Theme.ink }
+        return restAccent ? accent.opacity(0.85) : Theme.inkDim
+    }
+
     var body: some View {
         HStack(spacing: 4) {
             Image(systemName: systemName)
                 .font(.system(size: iconSize, weight: .semibold))
-                .foregroundStyle(isActive ? accent : (hovering ? Theme.ink : Theme.inkDim))
+                .foregroundStyle(glyphColor)
             Group {
                 if let appIcon {
                     Image(nsImage: appIcon)
@@ -56,7 +68,8 @@ struct SourceIcon: View {
         .frame(minWidth: 34, maxHeight: .infinity)
         .background(
             Capsule(style: .continuous)
-                .fill(isActive ? accent.opacity(0.26) : (hovering ? Theme.hover : .clear))
+                .fill(isActive ? accent.opacity(0.26)
+                      : (hovering ? (restAccent ? accent.opacity(0.14) : Theme.hover) : .clear))
                 .padding(.vertical, 4)
         )
         .overlay(

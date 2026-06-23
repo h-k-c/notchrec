@@ -13,21 +13,25 @@ struct RecordingBar: View {
     @State private var shutterFlash = false
 
     private var paused: Bool { model.paused }
+    /// Drives the breathing "live" border.
+    @State private var breathe = false
+
+    /// Red while live, amber while paused — the colour the whole bar leans into.
+    private var liveColor: Color { paused ? Theme.orange : Theme.red }
 
     var body: some View {
         HStack(spacing: 2) {
             // What's being recorded — the source's app icon or a screen glyph.
             SourceIcon(systemName: sourceGlyph, appIcon: sourceIcon, accent: Theme.blue, isActive: true)
 
-            if !minimized {
-                PillDivider()
-                recIndicator
-                PillDivider()
-            } else {
-                Spacer().frame(width: 8)
-            }
+            PillDivider()
 
-            Timecode(seconds: shownElapsed)
+            // The live signal is always present now — the dot + REC/PAUSED is the
+            // heartbeat of the recording state, not something hidden when compact.
+            recIndicator
+
+            // Hero timecode: larger while recording so it's the clear focal point.
+            Timecode(seconds: shownElapsed, size: 22)
 
             if !minimized {
                 PillDivider()
@@ -43,6 +47,19 @@ struct RecordingBar: View {
         .padding(.horizontal, 12)
         .frame(height: 48)
         .pillGlass()
+        // "Live" wash — a faint tint of the state colour over the glass.
+        .overlay(
+            Capsule(style: .continuous)
+                .fill(liveColor.opacity(0.07))
+                .allowsHitTesting(false)
+        )
+        // Breathing state border so the pill reads as actively recording.
+        .overlay(
+            Capsule(style: .continuous)
+                .strokeBorder(liveColor.opacity(breathe ? 0.55 : 0.22), lineWidth: 1.5)
+                .allowsHitTesting(false)
+        )
+        // Camera "咔嚓" flash.
         .overlay(
             Capsule(style: .continuous)
                 .fill(.white)
@@ -50,6 +67,8 @@ struct RecordingBar: View {
                 .allowsHitTesting(false)
         )
         .animation(Theme.morph, value: minimized)
+        .animation(.easeInOut(duration: 1.3).repeatForever(autoreverses: true), value: breathe)
+        .onAppear { breathe = true }
         .onChange(of: model.shotToken) { _, _ in fireShutter() }
     }
 
@@ -84,14 +103,20 @@ struct RecordingBar: View {
     }
 
     private var recIndicator: some View {
-        HStack(spacing: 6) {
-            PulsingDot(color: paused ? Theme.orange : Theme.red, pulsing: !paused)
-            Text(paused ? "PAUSED" : "REC")
-                .font(.system(size: 11, weight: .bold))
-                .tracking(1.2)
-                .foregroundStyle(paused ? Theme.orange : Theme.red)
+        HStack(spacing: 7) {
+            PulsingDot(color: liveColor, pulsing: !paused, size: 10)
+            // The REC/PAUSED word only shows when expanded — when compact the
+            // pulsing dot alone carries the live signal, keeping the bar tight.
+            if !minimized {
+                Text(paused ? "PAUSED" : "REC")
+                    .font(.system(size: 11, weight: .bold))
+                    .tracking(1.2)
+                    .foregroundStyle(liveColor)
+                    .transition(.opacity.combined(with: .move(edge: .leading)))
+            }
         }
-        .padding(.horizontal, 6)
+        .padding(.leading, 6)
+        .padding(.trailing, 2)
     }
 
     /// Amber warning when the output volume is running low (the engine auto-stops
