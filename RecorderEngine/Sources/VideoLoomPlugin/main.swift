@@ -110,14 +110,20 @@ private func sendExpanded(elapsed: Double? = nil, autoPresent: Bool = false) {
     case "recording", "paused":
         let e = elapsed ?? elapsedNow()
         let isPaused = current.state == "paused"
+        // For the recording state, pass startedAt so the island renders a live
+        // SwiftUI timer locally. This keeps the stat section identical on every
+        // periodic re-send → no SwiftUI re-layout → buttons always hittable.
+        // For paused, startedAt is omitted and the frozen value string is shown.
+        var statSection: [String: Any] = [
+            "type": "stat",
+            "label": isPaused ? "已暂停" : "录制中",
+            "value": formatElapsed(e),
+            "icon": ["type": "sf", "name": isPaused ? "pause.circle.fill" : "record.circle.fill"],
+            "tint": isPaused ? "yellow" : "red"
+        ]
+        if !isPaused { statSection["startedAt"] = recordingStartedAt }
         let sections: [[String: Any]] = [
-            [
-                "type": "stat",
-                "label": isPaused ? "已暂停" : "录制中",
-                "value": formatElapsed(e),
-                "icon": ["type": "sf", "name": isPaused ? "pause.circle.fill" : "record.circle.fill"],
-                "tint": isPaused ? "yellow" : "red"
-            ],
+            statSection,
             [
                 "type": "actionToggle",
                 "label": isPaused ? "继续" : "暂停",

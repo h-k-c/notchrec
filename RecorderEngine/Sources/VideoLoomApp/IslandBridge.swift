@@ -117,7 +117,12 @@ final class IslandBridge {
                 stateStr = "recording"
                 startedAt = now - elapsed
             }
-        case .preparing, .stopping:
+        case .preparing:
+            // New recording starting — elapsed hasn't reset to 0 yet (the engine
+            // emits .finished asynchronously), so always anchor from now.
+            stateStr = "recording"
+            startedAt = now
+        case .stopping:
             stateStr = "recording"
             startedAt = now - elapsed
         default:
