@@ -190,10 +190,24 @@ final class RecorderViewModel: ObservableObject {
     }
 
     /// One-tap camera on/off. Turning on picks the first camera if none chosen.
+    /// During an active recording this also shows/hides the floating camera bubble
+    /// live — the screen recorder captures the bubble naturally (no burn-in), so
+    /// toggling it mid-recording makes the camera appear/disappear in the video
+    /// without any engine reconfiguration.
     func toggleCamera() {
         cameraEnabled.toggle()
         if cameraEnabled, selectedCameraID == nil {
             selectedCameraID = cameras.first?.id
+        }
+        guard state == .recording else { return }
+        if cameraEnabled {
+            let minEdge = (NSScreen.main?.frame.height ?? 900)
+            let diameter = max(120, min(360, minEdge * settings.bubbleDiameterRatio))
+            cameraPreview.show(deviceID: selectedCameraID,
+                               corner: settings.bubbleCorner,
+                               diameter: diameter)
+        } else {
+            cameraPreview.hide()
         }
     }
 

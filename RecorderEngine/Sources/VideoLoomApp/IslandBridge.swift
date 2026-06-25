@@ -36,6 +36,7 @@ final class IslandBridge {
             paused: model.paused,
             elapsed: model.elapsed,
             micEnabled: model.micEnabled,
+            cameraEnabled: model.cameraEnabled,
             annotating: model.annotating,
             sourceKind: model.sourceKind
         )
@@ -47,14 +48,17 @@ final class IslandBridge {
             model.$micEnabled,
             model.$annotating
         )
+        .combineLatest(model.$cameraEnabled)
         .receive(on: RunLoop.main)
-        .sink { [weak self, weak model] state, paused, micEnabled, annotating in
+        .sink { [weak self, weak model] combined, cameraEnabled in
             guard let self, let model else { return }
+            let (state, paused, micEnabled, annotating) = combined
             self.writeRecordingState(
                 state: state,
                 paused: paused,
                 elapsed: model.elapsed,
                 micEnabled: micEnabled,
+                cameraEnabled: cameraEnabled,
                 annotating: annotating,
                 sourceKind: model.sourceKind
             )
@@ -81,6 +85,7 @@ final class IslandBridge {
                     paused: model.paused,
                     elapsed: model.elapsed,
                     micEnabled: model.micEnabled,
+                    cameraEnabled: model.cameraEnabled,
                     annotating: model.annotating,
                     sourceKind: model.sourceKind
                 )
@@ -95,6 +100,7 @@ final class IslandBridge {
         paused: Bool,
         elapsed: TimeInterval,
         micEnabled: Bool,
+        cameraEnabled: Bool,
         annotating: Bool,
         sourceKind: SourceKind
     ) {
@@ -147,6 +153,7 @@ final class IslandBridge {
         var dict: [String: Any] = [
             "state": stateStr,
             "micEnabled": micEnabled,
+            "cameraEnabled": cameraEnabled,
             "annotating": annotating,
             "sourceKind": sourceStr
         ]

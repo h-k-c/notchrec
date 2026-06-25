@@ -42,6 +42,7 @@ private struct IslandState {
     var state: String = "idle"      // "idle" | "recording" | "paused" | "finished"
     var startedAt: Double?
     var micEnabled: Bool = false
+    var cameraEnabled: Bool = false
     var annotating: Bool = false
     var sourceKind: String = "display"
     var fileName: String?
@@ -135,6 +136,12 @@ private func sendExpanded(elapsed: Double? = nil, autoPresent: Bool = false) {
                 "label": "麦克风",
                 "active": current.micEnabled,
                 "actionId": "toggleMic"
+            ],
+            [
+                "type": "actionToggle",
+                "label": "摄像头",
+                "active": current.cameraEnabled,
+                "actionId": "toggleCamera"
             ],
             [
                 "type": "actionToggle",
@@ -239,6 +246,7 @@ private func applyState(_ dict: [String: Any]) {
 
     current.state = newStateStr
     current.micEnabled = dict["micEnabled"] as? Bool ?? false
+    current.cameraEnabled = dict["cameraEnabled"] as? Bool ?? false
     current.annotating = dict["annotating"] as? Bool ?? false
     current.sourceKind = dict["sourceKind"] as? String ?? "display"
     current.fileName = dict["fileName"] as? String

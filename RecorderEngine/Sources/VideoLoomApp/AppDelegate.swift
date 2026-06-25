@@ -90,6 +90,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             model.screenshot()
         case "toggleMic":
             model.toggleMic()
+        case "toggleCamera":
+            model.toggleCamera()
         case "toggleAnnotate":
             model.toggleAnnotate()
         case "revealFile":
