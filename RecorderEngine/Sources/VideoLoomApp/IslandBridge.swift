@@ -316,9 +316,12 @@ final class IslandBridge {
         DispatchQueue.global(qos: .utility).async {
             let proc = Process()
             proc.executableURL = URL(fileURLWithPath: "/usr/bin/codesign")
+            // Sign with the local developer identity. Replace with your own
+            // certificate fingerprint or use "-" for ad-hoc signing in CI.
+            let identity = ProcessInfo.processInfo.environment["VIDEOLOOM_SIGN_IDENTITY"] ?? "-"
             proc.arguments = [
                 "--force", "--options", "runtime",
-                "--sign", "9C205D704107767839E42CA7443F2E434915EDCD",
+                "--sign", identity,
                 "--timestamp=none", execDst.path
             ]
             try? proc.run()

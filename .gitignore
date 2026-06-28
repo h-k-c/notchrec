@@ -7,10 +7,27 @@ DerivedData/
 
 # macOS
 .DS_Store
+.AppleDouble
+._*
+
+# Profiling
+*.profraw
+*.profdata
 
 # Local recordings / scratch
 *.mp4
-/tmp/
+*.m4a
+*.mov
 
 # Packaged app output (built by scripts/package_app.sh)
 /dist/
+
+# Release zips
+/releases/
+
+# IDE
+.vscode/
+.idea/
+
+# Claude Code worktrees / session data
+.claude/

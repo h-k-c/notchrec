@@ -8,7 +8,9 @@ PKG_DIR="$(cd "$(dirname "$0")/../RecorderEngine" && pwd)"
 DIST_DIR="$(cd "$(dirname "$0")/.." && pwd)/dist"
 APP="$DIST_DIR/VideoLoom.app"
 BUNDLE_ID="com.auralink.recorder"
-IDENTITY="9C205D704107767839E42CA7443F2E434915EDCD" # Apple Development (Team M66U2RNMT2)
+# Set VIDEOLOOM_SIGN_IDENTITY to your Apple Developer certificate fingerprint,
+# or leave unset / use "-" for ad-hoc signing (loses TCC permission stability).
+IDENTITY="${VIDEOLOOM_SIGN_IDENTITY:--}"
 CONFIG="${1:-release}"
 
 export DEVELOPER_DIR=/Applications/Xcode-beta.app/Contents/Developer
