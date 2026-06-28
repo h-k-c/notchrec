@@ -142,12 +142,15 @@ struct SettingsView: View {
 
     private var generalCard: some View {
         SettingsCard(title: "录制", color: Theme.screen) {
-            VStack(alignment: .leading, spacing: 6) {
-                Toggle(isOn: $model.settings.countdownEnabled) {
-                    Text("开始前 3-2-1 倒计时").font(.system(size: 13, weight: .medium))
+            VStack(alignment: .leading, spacing: 12) {
+                settingRow("倒计时") {
+                    GlassSegmented(options: [("关闭", false), ("3-2-1", true)],
+                                   selection: $model.settings.countdownEnabled, accent: Theme.screen)
                 }
-                .toggleStyle(.switch)
-                .tint(Theme.screen)
+                settingRow("导出音频") {
+                    GlassSegmented(options: [("关闭", false), (".m4a", true)],
+                                   selection: $model.settings.exportAudioFile, accent: Theme.screen)
+                }
                 Text("全局快捷键 ⌘⇧R 可随时开始 / 停止录制。")
                     .font(.caption2).foregroundStyle(.secondary)
             }

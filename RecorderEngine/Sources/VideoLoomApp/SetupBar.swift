@@ -110,7 +110,7 @@ struct SetupBar: View {
         collapsed = value
     }
 
-    // Capture modes ---------------------------------------------------------
+    // MARK: - Capture Modes
 
     private var screenMenu: some View {
         IconMenu(disabled: model.displays.isEmpty) {
@@ -209,7 +209,7 @@ struct SetupBar: View {
         }
     }
 
-    // Device pickers --------------------------------------------------------
+    // MARK: - Device Pickers
 
     private var cameraMenu: some View {
         IconMenu(disabled: model.cameras.isEmpty) {
@@ -280,7 +280,7 @@ struct SetupBar: View {
         .help("更多选项")
     }
 
-    // Record ----------------------------------------------------------------
+    // MARK: - Record Button
 
     private var recordButton: some View {
         Button {
@@ -315,7 +315,7 @@ struct SetupBar: View {
         return false
     }
 
-    // Helpers ---------------------------------------------------------------
+    // MARK: - Helpers
 
     /// A menu row with a leading icon — a full-colour app icon or a device-type
     /// glyph — and a trailing checkmark when it's the current selection. (A macOS

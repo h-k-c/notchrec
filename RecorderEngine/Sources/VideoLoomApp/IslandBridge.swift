@@ -176,14 +176,18 @@ final class IslandBridge {
         ])
     }
 
+    // MARK: - Public Imperative Writes
+
     func writeIdle() {
         pendingIdleWork?.cancel()
         pendingIdleWork = nil
         writeState(["state": "idle"])
     }
 
-    /// Defer the idle write so a finished write can supersede the brief `.idle`
-    /// the engine emits right before `.finished`.
+    /// Defer the idle write so a `writeFinished` (or any non-idle state update)
+    /// arriving within the window can cancel it. The engine emits `.idle` immediately
+    /// before `.finished` on stop — without this delay the island would tear down a
+    /// frame before the finished panel arrives, causing a visible flash.
     private func scheduleIdleWrite() {
         pendingIdleWork?.cancel()
         let work = DispatchWorkItem { [weak self] in
@@ -232,6 +236,33 @@ final class IslandBridge {
 
     // MARK: - Plugin installation
 
+    /// Returns true if the installed plugin was built from the same source binary.
+    /// We record the source binary's size+mtime in a sidecar file next to the
+    /// installed binary, and skip the copy when they match. This avoids comparing
+    /// file content (which differs due to different signatures) and prevents
+    /// unnecessary plugin restarts on every launch.
+    private func pluginUpToDate(src: URL, dstDir: URL) -> Bool {
+        let sidecar = dstDir.appendingPathComponent(".plugin-stamp")
+        guard
+            let attrs = try? FileManager.default.attributesOfItem(atPath: src.path),
+            let mtime = attrs[.modificationDate] as? Date,
+            let size  = attrs[.size] as? Int,
+            let stamp = try? String(contentsOf: sidecar, encoding: .utf8)
+        else { return false }
+        return stamp == "\(size)-\(mtime.timeIntervalSince1970)"
+    }
+
+    private func writePluginStamp(src: URL, dstDir: URL) {
+        guard
+            let attrs = try? FileManager.default.attributesOfItem(atPath: src.path),
+            let mtime = attrs[.modificationDate] as? Date,
+            let size  = attrs[.size] as? Int
+        else { return }
+        let stamp = "\(size)-\(mtime.timeIntervalSince1970)"
+        try? stamp.write(to: dstDir.appendingPathComponent(".plugin-stamp"),
+                         atomically: true, encoding: .utf8)
+    }
+
     func installPlugin() {
         let pluginsDir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Auralink/Plugins")
@@ -268,18 +299,30 @@ final class IslandBridge {
         guard FileManager.default.isExecutableFile(atPath: execSrc.path) else { return }
 
         let execDst = bundleDir.appendingPathComponent("VideoLoomPlugin")
+
+        // Skip copy if the installed plugin came from the same source build.
+        // Replacing unnecessarily causes Auralink to restart the plugin process,
+        // which tears down the kqueue watch and causes the island to miss events.
+        if pluginUpToDate(src: execSrc, dstDir: bundleDir) { return }
+
         try? FileManager.default.removeItem(at: execDst)
         try? FileManager.default.copyItem(at: execSrc, to: execDst)
         try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: execDst.path)
 
-        // Re-sign the extracted binary so it runs under AuraLink's Hardened
-        // Runtime. The SwiftPM build output is only ad-hoc signed; copying it
-        // out of the bundle preserves that ad-hoc signature, which AuraLink
-        // (Apple-signed, Hardened Runtime) will refuse to spawn.
-        let proc = Process()
-        proc.executableURL = URL(fileURLWithPath: "/usr/bin/codesign")
-        proc.arguments = ["--force", "--sign", "-", "--timestamp=none", execDst.path]
-        try? proc.run()
-        proc.waitUntilExit()
+        // Record stamp before signing (sign happens async).
+        writePluginStamp(src: execSrc, dstDir: bundleDir)
+
+        // Re-sign with the same developer identity used for the main app.
+        DispatchQueue.global(qos: .utility).async {
+            let proc = Process()
+            proc.executableURL = URL(fileURLWithPath: "/usr/bin/codesign")
+            proc.arguments = [
+                "--force", "--options", "runtime",
+                "--sign", "9C205D704107767839E42CA7443F2E434915EDCD",
+                "--timestamp=none", execDst.path
+            ]
+            try? proc.run()
+            proc.waitUntilExit()
+        }
     }
 }

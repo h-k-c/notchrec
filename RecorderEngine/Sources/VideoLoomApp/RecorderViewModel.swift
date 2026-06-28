@@ -7,6 +7,11 @@ import RecorderEngine
 
 /// The capture-source families the pill lets you pick between: a whole display,
 /// a single window, an application, or a drag-selected region.
+///
+/// Kept separate from `CaptureSource` (in RecorderEngine) on purpose: the engine
+/// type carries associated values (IDs, rects) and is only assembled at recording
+/// start, while this enum is lightweight picker state that drives UI selection
+/// independently of whether an ID has been chosen yet.
 enum SourceKind {
     case display
     case window
@@ -20,7 +25,8 @@ enum SourceKind {
 @MainActor
 final class RecorderViewModel: ObservableObject {
 
-    // Engine state mirrored for the UI.
+    // MARK: - Published State
+
     @Published private(set) var state: RecorderState = .idle
     @Published private(set) var elapsed: TimeInterval = 0
     @Published private(set) var lastOutput: URL?
@@ -65,8 +71,12 @@ final class RecorderViewModel: ObservableObject {
     @Published var selectedMicID: String?
     @Published var systemAudioEnabled = false
 
+    // MARK: - Settings
+
     // Low-frequency settings (defaults; the settings window edits these).
     @Published var settings = RecorderSettings.load()
+
+    // MARK: - Derived State
 
     var isRecording: Bool {
         if case .recording = state { return true }
@@ -80,6 +90,8 @@ final class RecorderViewModel: ObservableObject {
     /// Real pause state (the engine drops samples and freezes the timer).
     @Published private(set) var paused = false
 
+    // MARK: - Screenshot
+
     /// The most recent screenshot's thumbnail, shown briefly "landing" in the
     /// screenshot button, then cleared. `shotToken` bumps on every capture so the
     /// view can fire the shutter flash even for back-to-back shots.
@@ -89,19 +101,26 @@ final class RecorderViewModel: ObservableObject {
     /// into the AuraLink island).
     @Published private(set) var lastShotURL: URL?
 
+    // MARK: - Engine Binding
+
     private let engine = RecorderEngine()
     private let cameraPreview = CameraPreviewController()
     private let annotation = AnnotationOverlayController()
     private let regionSelector = RegionSelectController()
     private let countdown = CountdownController()
     private var eventTask: Task<Void, Never>?
+    private var deviceObserverToken: NSObjectProtocol?
 
     init() {
         subscribeToEvents()
+        startDeviceObserver()
     }
 
     deinit {
         eventTask?.cancel()
+        if let token = deviceObserverToken {
+            DeviceCatalog.shared.stopObserving(token)
+        }
     }
 
     // MARK: - Events
@@ -129,11 +148,33 @@ final class RecorderViewModel: ObservableObject {
                     self.elapsed = 0
                     self.justFinished = true
                     NotificationService.recordingSaved(url)
+                    if self.settings.exportAudioFile && (self.micEnabled || self.systemAudioEnabled) {
+                        Task { await self.exportAudio(from: url) }
+                    }
                 case .failed(let message):
                     self.endOverlays()
                     self.showError(message)
                 case .lowDiskSpace(let bytesFree):
                     self.diskWarningBytes = bytesFree
+                }
+            }
+        }
+    }
+
+    // MARK: - Device hot-plug
+
+    private func startDeviceObserver() {
+        // The callback already fires on the main queue (see DeviceCatalog.startObserving).
+        deviceObserverToken = DeviceCatalog.shared.startObserving { [weak self] catalog in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.cameras = catalog.cameras
+                self.microphones = catalog.microphones
+                if self.selectedCameraID == nil || !catalog.cameras.contains(where: { $0.id == self.selectedCameraID }) {
+                    self.selectedCameraID = catalog.cameras.first?.id
+                }
+                if self.selectedMicID == nil || !catalog.microphones.contains(where: { $0.id == self.selectedMicID }) {
+                    self.selectedMicID = catalog.microphones.first?.id
                 }
             }
         }
@@ -158,12 +199,20 @@ final class RecorderViewModel: ObservableObject {
             }
             if selectedWindowID == nil { selectedWindowID = windows.first?.id }
             if selectedAppBundleID == nil { selectedAppBundleID = applications.first?.id }
+            // Successfully loaded — clear any prior permission error.
+            if permissionMissing == .screen { permissionMissing = nil; errorMessage = nil }
         } catch {
-            errorMessage = "Couldn't list sources: \(error.localizedDescription)"
+            let e = error as NSError
+            let dbg = "CGPreflight=\(CGPreflightScreenCaptureAccess()) | domain=\(e.domain) code=\(e.code) | \(e.localizedDescription)"
+            try? dbg.write(to: URL(fileURLWithPath: "/tmp/vl-debug.txt"), atomically: true, encoding: .utf8)
+            if PermissionsService.isScreenPermissionError(error) {
+                permissionMissing = .screen
+                showError("需要「屏幕录制」权限，请在系统设置中开启后重启应用", autoClear: false)
+            }
         }
     }
 
-    // MARK: - Device selection (selection IS the on/off switch)
+    // MARK: - Camera
 
     func isCameraOn(_ id: String) -> Bool { cameraEnabled && selectedCameraID == id }
     func isMicOn(_ id: String) -> Bool { micEnabled && selectedMicID == id }
@@ -219,7 +268,7 @@ final class RecorderViewModel: ObservableObject {
         }
     }
 
-    // MARK: - Control
+    // MARK: - Recording Control
 
     func toggleRecording() {
         if isRecording {
@@ -359,11 +408,35 @@ final class RecorderViewModel: ObservableObject {
             try await engine.start(config)
         } catch {
             cameraPreview.hide()
-            showError(error.localizedDescription)
+            if PermissionsService.isScreenPermissionError(error) {
+                permissionMissing = .screen
+                showError("需要「屏幕录制」权限，请在系统设置中开启", autoClear: false)
+            } else {
+                showError(error.localizedDescription)
+            }
         }
     }
 
-    // MARK: - Error banner
+    // MARK: - Audio Export
+
+    /// Export only the audio tracks from a finished video as a .m4a alongside it.
+    private func exportAudio(from videoURL: URL) async {
+        let audioURL = videoURL.deletingPathExtension().appendingPathExtension("m4a")
+        try? FileManager.default.removeItem(at: audioURL)
+
+        let asset = AVURLAsset(url: videoURL)
+        // Passthrough: remux the existing AAC track directly into .m4a without
+        // re-encoding. Avoids a second lossy transcode (the audio is already AAC
+        // from MovieWriter's first encode).
+        guard let session = AVAssetExportSession(asset: asset,
+                                                 presetName: AVAssetExportPresetPassthrough) else { return }
+        session.outputURL = audioURL
+        session.outputFileType = .m4a
+
+        await session.export()
+    }
+
+    // MARK: - Error Banner
 
     private var errorClearTask: Task<Void, Never>?
 

@@ -33,6 +33,8 @@ final class CameraCapturer: NSObject, @unchecked Sendable {
         }
     }
 
+    // MARK: - State
+
     private let onFrame: @Sendable (CVPixelBuffer, CMTime) -> Void
 
     /// Invoked (on an arbitrary queue) if the active camera is unplugged.
@@ -45,6 +47,8 @@ final class CameraCapturer: NSObject, @unchecked Sendable {
     private let stateQueue = DispatchQueue(label: "com.videoloom.camera.state")
     private var disconnectObserver: NSObjectProtocol?
     private var isRunning = false
+
+    // MARK: - Lifecycle
 
     init(onFrame: @escaping @Sendable (CVPixelBuffer, CMTime) -> Void) {
         self.onFrame = onFrame
@@ -123,6 +127,9 @@ final class CameraCapturer: NSObject, @unchecked Sendable {
         case .authorized:
             return
         case .notDetermined:
+            // `start` is already running on `stateQueue` (a serial queue that
+            // cannot be the main thread), so a semaphore is safe here — we need
+            // the TCC answer before we can wire the session.
             let semaphore = DispatchSemaphore(value: 0)
             var granted = false
             AVCaptureDevice.requestAccess(for: .video) { ok in

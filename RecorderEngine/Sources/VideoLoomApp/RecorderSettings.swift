@@ -16,6 +16,8 @@ struct RecorderSettings: Equatable {
     var bubbleMarginRatio: Double
     /// Show a 3-2-1 countdown before recording starts.
     var countdownEnabled: Bool
+    /// Also export a standalone .m4a audio file alongside the video.
+    var exportAudioFile: Bool
 
     // MARK: Derived engine types
 
@@ -49,7 +51,8 @@ struct RecorderSettings: Equatable {
         bubbleCorner: .bottomRight,
         bubbleDiameterRatio: 0.18,
         bubbleMarginRatio: 0.03,
-        countdownEnabled: true
+        countdownEnabled: true,
+        exportAudioFile: false
     )
 
     // MARK: Persistence
@@ -64,6 +67,7 @@ struct RecorderSettings: Equatable {
         static let bubbleDiameterRatio = "bubbleDiameterRatio"
         static let bubbleMarginRatio = "bubbleMarginRatio"
         static let countdownEnabled = "countdownEnabled"
+        static let exportAudioFile = "exportAudioFile"
     }
 
     static func load(from defaults: UserDefaults = .standard) -> RecorderSettings {
@@ -97,6 +101,9 @@ struct RecorderSettings: Equatable {
         if defaults.object(forKey: Key.countdownEnabled) != nil {
             settings.countdownEnabled = defaults.bool(forKey: Key.countdownEnabled)
         }
+        if defaults.object(forKey: Key.exportAudioFile) != nil {
+            settings.exportAudioFile = defaults.bool(forKey: Key.exportAudioFile)
+        }
         return settings
     }
 
@@ -110,5 +117,6 @@ struct RecorderSettings: Equatable {
         defaults.set(bubbleDiameterRatio, forKey: Key.bubbleDiameterRatio)
         defaults.set(bubbleMarginRatio, forKey: Key.bubbleMarginRatio)
         defaults.set(countdownEnabled, forKey: Key.countdownEnabled)
+        defaults.set(exportAudioFile, forKey: Key.exportAudioFile)
     }
 }

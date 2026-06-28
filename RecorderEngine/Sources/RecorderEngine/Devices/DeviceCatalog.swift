@@ -13,14 +13,14 @@ import Foundation
 /// - `startObserving(_:)` begins watching for connect/disconnect and invokes
 ///   the callback (on the main queue) with the refreshed full catalog; returns
 ///   a token. `stopObserving(_:)` cancels it.
-final class DeviceCatalog: @unchecked Sendable {
+public final class DeviceCatalog: @unchecked Sendable {
 
-    struct Catalog: Sendable, Equatable {
-        var cameras: [DeviceInfo]
-        var microphones: [DeviceInfo]
+    public struct Catalog: Sendable, Equatable {
+        public var cameras: [DeviceInfo]
+        public var microphones: [DeviceInfo]
     }
 
-    static let shared = DeviceCatalog()
+    public static let shared = DeviceCatalog()
 
     /// Current cameras. Default video device first (deduped by uniqueID).
     static func cameras() -> [DeviceInfo] {
@@ -97,7 +97,7 @@ final class DeviceCatalog: @unchecked Sendable {
     /// Observe hot-plug. Callback fires on main queue with the refreshed catalog,
     /// debounced/coalesced within ~300ms. Returns a token; pass it to `stopObserving`.
     @discardableResult
-    func startObserving(_ onChange: @escaping @Sendable (Catalog) -> Void) -> NSObjectProtocol {
+    public func startObserving(_ onChange: @escaping @Sendable (Catalog) -> Void) -> NSObjectProtocol {
         let box = WorkItemBox()
 
         // Coalesce bursts of connect/disconnect events into one rebuild.
@@ -139,7 +139,7 @@ final class DeviceCatalog: @unchecked Sendable {
         return token
     }
 
-    func stopObserving(_ token: NSObjectProtocol) {
+    public func stopObserving(_ token: NSObjectProtocol) {
         lock.lock()
         let subscription = subscriptions.removeValue(forKey: ObjectIdentifier(token))
         lock.unlock()

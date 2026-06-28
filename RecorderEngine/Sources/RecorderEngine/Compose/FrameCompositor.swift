@@ -21,20 +21,30 @@ import Metal
 ///   composition queue). Reuse the pool/context across calls.
 final class FrameCompositor: @unchecked Sendable {
 
+    // MARK: - State
+
     let outputSize: CGSize
 
     /// Metal-backed render context, reused across frames.
     private let context: CIContext
     /// BGRA pool sized to `outputSize`, reused across frames.
     private let pool: CVPixelBufferPool?
-    /// sRGB color space for rendering into the output buffer.
+    /// Display P3 color space for rendering into the output buffer, matching
+    /// the screen capture and the writer's color tag.
     private let colorSpace: CGColorSpace
+
+    // MARK: - Init
 
     init(outputSize: CGSize) {
         self.outputSize = outputSize
 
-        // Metal-backed context when a GPU is available; fall back to default.
+        // Prefer Metal-backed rendering: it keeps composition off the CPU and
+        // lets the GPU pipeline overlap with the encoder. Without this, Core
+        // Image falls back to software rendering, which can't keep up at 60fps
+        // on a 5K display.
         if let device = MTLCreateSystemDefaultDevice() {
+            // `allowLowPower` is intentionally omitted — low-power GPUs on
+            // MacBooks can drop frames when compositing at full display resolution.
             self.context = CIContext(mtlDevice: device)
         } else {
             self.context = CIContext()
@@ -52,6 +62,9 @@ final class FrameCompositor: @unchecked Sendable {
             kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
             kCVPixelBufferWidthKey as String: width,
             kCVPixelBufferHeightKey as String: height,
+            // IOSurface backing lets the Metal renderer write directly into the
+            // buffer without an extra GPU→CPU copy, keeping the frame on-GPU all
+            // the way to the encoder.
             kCVPixelBufferIOSurfacePropertiesKey as String: [:],
         ]
         var createdPool: CVPixelBufferPool?
@@ -63,6 +76,8 @@ final class FrameCompositor: @unchecked Sendable {
         )
         self.pool = createdPool
     }
+
+    // MARK: - Compositing
 
     /// Composite one screen frame with an optional circular camera bubble.
     func composite(
@@ -115,6 +130,8 @@ final class FrameCompositor: @unchecked Sendable {
         )
         return outBuffer
     }
+
+    // MARK: - Bubble Construction
 
     /// Builds a circular camera bubble of `diameter` pixels, positioned with its
     /// origin at (0,0) in Core Image space (origin bottom-left).

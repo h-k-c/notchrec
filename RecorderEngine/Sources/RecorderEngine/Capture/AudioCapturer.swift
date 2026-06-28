@@ -30,6 +30,8 @@ final class AudioCapturer: NSObject, @unchecked Sendable {
         }
     }
 
+    // MARK: - State
+
     private let onSample: @Sendable (CMSampleBuffer) -> Void
 
     /// Invoked (on an arbitrary queue) if the active microphone is unplugged.
@@ -42,6 +44,8 @@ final class AudioCapturer: NSObject, @unchecked Sendable {
     private let stateQueue = DispatchQueue(label: "com.videoloom.audio.state")
     private var disconnectObserver: NSObjectProtocol?
     private var isRunning = false
+
+    // MARK: - Lifecycle
 
     init(onSample: @escaping @Sendable (CMSampleBuffer) -> Void) {
         self.onSample = onSample
@@ -107,6 +111,9 @@ final class AudioCapturer: NSObject, @unchecked Sendable {
         case .authorized:
             return
         case .notDetermined:
+            // `start` is already running on `stateQueue` (a serial queue that
+            // cannot be the main thread), so a semaphore is safe here — we need
+            // the TCC answer before we can wire the session.
             let semaphore = DispatchSemaphore(value: 0)
             var granted = false
             AVCaptureDevice.requestAccess(for: .audio) { ok in

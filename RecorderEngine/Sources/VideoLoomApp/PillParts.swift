@@ -149,25 +149,5 @@ struct BareMenu: ViewModifier {
 
 @MainActor
 func openSettings() {
-    NSApp.activate(ignoringOtherApps: true)
-    if #available(macOS 14, *) {
-        NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
-    } else {
-        NSApp.sendAction(Selector(("showPreferencesWindow:")), to: nil, from: nil)
-    }
-    // A menu-bar (LSUIElement) app doesn't get foreground for free, so the
-    // freshly-shown settings window can open behind whatever's frontmost. Pull
-    // it to the front explicitly once it exists.
-    DispatchQueue.main.async {
-        NSApp.activate(ignoringOtherApps: true)
-        let settings = NSApp.windows.first { w in
-            (w.identifier?.rawValue.contains("Settings") ?? false)
-                || (w.identifier?.rawValue.contains("Preferences") ?? false)
-        }
-        if let settings {
-            settings.collectionBehavior.insert(.moveToActiveSpace)
-            settings.makeKeyAndOrderFront(nil)
-            settings.orderFrontRegardless()
-        }
-    }
+    AppDelegate.shared?.openSettingsWindow()
 }

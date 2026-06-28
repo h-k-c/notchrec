@@ -8,6 +8,8 @@ import CoreMedia
 /// P1 is video-only. Audio inputs are added in P3.
 final class MovieWriter: @unchecked Sendable {
 
+    // MARK: - Errors
+
     enum WriterError: Error, CustomStringConvertible {
         case cannotCreateWriter
         case cannotAddVideoInput
@@ -21,6 +23,8 @@ final class MovieWriter: @unchecked Sendable {
             }
         }
     }
+
+    // MARK: - State
 
     let outputURL: URL
     private let writer: AVAssetWriter
@@ -53,6 +57,8 @@ final class MovieWriter: @unchecked Sendable {
     private var lastMicOut: CMTime = .invalid
     private var lastSysOut: CMTime = .invalid
 
+    // MARK: - Callbacks
+
     /// Called (on the writer queue) with the elapsed seconds whenever a frame
     /// is appended. Optional — the engine uses it to drive duration events.
     var onProgress: (@Sendable (TimeInterval) -> Void)?
@@ -60,6 +66,8 @@ final class MovieWriter: @unchecked Sendable {
     /// Called (on the writer queue) when AVAssetWriter transitions to .failed
     /// mid-recording. The engine should treat this like a stream error.
     var onWriterFailure: (@Sendable (Error) -> Void)?
+
+    // MARK: - Init
 
     init(
         outputURL: URL,
@@ -138,6 +146,8 @@ final class MovieWriter: @unchecked Sendable {
         self.systemAudioInput = systemAudioEnabled ? makeAudioInput() : nil
     }
 
+    // MARK: - Append
+
     /// Target average bitrate from the output dimensions and frame rate, using a
     /// bits-per-pixel heuristic (HEVC is ~30% more efficient than H.264 at equal
     /// quality). Clamped to a sane floor/ceiling so tiny crops aren't starved and
@@ -200,12 +210,16 @@ final class MovieWriter: @unchecked Sendable {
               CMSampleBufferDataIsReady(sampleBuffer),
               input.isReadyForMoreMediaData else { return }
         let out = CMSampleBufferGetPresentationTimeStamp(sampleBuffer) - timeOffset
+        // Drop the sample rather than let an out-of-order PTS push the writer
+        // into .failed (AVAssetWriter's monotonic-PTS requirement is per-track).
         if last.isValid, CMTimeCompare(out, last) <= 0 { return }   // drop out-of-order
         let buffer = timeOffset == .zero ? sampleBuffer : retimed(sampleBuffer, by: timeOffset)
         guard let buffer else { return }
         input.append(buffer)
         last = out
     }
+
+    // MARK: - PTS Helpers
 
     /// Resolve a raw video PTS to its output PTS, applying the pause offset and a
     /// monotonic guard. Returns `nil` when the frame should be dropped (paused, or
@@ -215,6 +229,10 @@ final class MovieWriter: @unchecked Sendable {
     private func videoOut(forRaw raw: CMTime) -> CMTime? {
         if paused { return nil }
         if resumePending {
+            // Compute the gap as the delta between the last raw PTS before pause
+            // and the first raw PTS after resume. Using the sample clock (not wall
+            // time) prevents drift if the capture pipeline stalls before delivering
+            // the resume frame.
             if lastRawVideoPTS.isValid {
                 timeOffset = timeOffset + (raw - lastRawVideoPTS)
             }
@@ -225,6 +243,8 @@ final class MovieWriter: @unchecked Sendable {
         if lastVideoOut.isValid, CMTimeCompare(out, lastVideoOut) <= 0 { return nil }
         return out
     }
+
+    // MARK: - Pause
 
     /// Pause or resume. Pausing drops samples; resuming defers the offset bump to
     /// the next video frame so the gap is measured from the sample timeline.
@@ -270,6 +290,8 @@ final class MovieWriter: @unchecked Sendable {
         return out
     }
 
+    // MARK: - Session Helpers
+
     /// Lazily begin the writing session on the first frame. Must run on `queue`.
     private func startSessionIfNeeded(at pts: CMTime) -> Bool {
         if !sessionStarted {
@@ -297,6 +319,8 @@ final class MovieWriter: @unchecked Sendable {
             onProgress?(CMTimeGetSeconds(CMTimeSubtract(pts, firstPTS)))
         }
     }
+
+    // MARK: - Finish
 
     /// Finalize the file. Returns the output URL on success.
     func finish() async throws -> URL {

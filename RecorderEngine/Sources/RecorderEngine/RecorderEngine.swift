@@ -12,6 +12,8 @@ import UniformTypeIdentifiers
 /// source filtering (P4) extend `start` without changing this surface.
 public actor RecorderEngine {
 
+    // MARK: - State
+
     public private(set) var state: RecorderState = .idle
 
     private var capturer: ScreenCapturer?
@@ -22,15 +24,23 @@ public actor RecorderEngine {
     /// The resolved capture source kept for the duration of the recording, so a
     /// screenshot can reuse the exact same content filter (and crop).
     private var resolved: SourceResolver.Resolved?
+
+    // MARK: - Duration & Disk
+
     private var durationTicker: Task<Void, Never>?
     private var diskMonitor: Task<Void, Never>?
     /// So the `.lowDiskSpace` warning is emitted once, not every poll.
     private var lowDiskWarned = false
+    private var recordingStart: Date?
 
     // Pause bookkeeping for the wall-clock duration ticker.
+    // These three work together: `pausedWall` accumulates completed pause
+    // intervals; `pauseWallStart` measures the current (in-progress) one.
     private var paused = false
     private var pauseWallStart: Date?
     private var pausedWall: TimeInterval = 0
+
+    // MARK: - Events
 
     private var eventContinuations: [UUID: AsyncStream<RecorderEvent>.Continuation] = [:]
 
@@ -41,6 +51,22 @@ public actor RecorderEngine {
     /// Cameras available for the bubble overlay (default device first).
     public nonisolated func availableCameras() -> [DeviceInfo] {
         DeviceCatalog.cameras()
+    }
+
+    /// Observe hot-plug events. The callback fires on the main queue with the
+    /// refreshed catalog whenever a device connects or disconnects.
+    /// Returns an opaque token; pass it to `stopObservingDevices(_:)` to cancel.
+    public nonisolated func observeDevices(
+        _ onChange: @escaping @Sendable ([DeviceInfo], [DeviceInfo]) -> Void
+    ) -> NSObjectProtocol {
+        DeviceCatalog.shared.startObserving { catalog in
+            onChange(catalog.cameras, catalog.microphones)
+        }
+    }
+
+    /// Cancel a device-observation subscription previously started with `observeDevices`.
+    public nonisolated func stopObservingDevices(_ token: NSObjectProtocol) {
+        DeviceCatalog.shared.stopObserving(token)
     }
 
     /// Microphones available for audio capture (P3), incl. iPhone via Continuity.
@@ -91,7 +117,7 @@ public actor RecorderEngine {
         emit(.stateChanged(newState))
     }
 
-    // MARK: - Control
+    // MARK: - Recording Control
 
     public func start(_ config: RecordingConfig) async throws {
         guard state == .idle || isErrorState else {
@@ -281,7 +307,7 @@ public actor RecorderEngine {
         }
     }
 
-    // MARK: - Internals
+    // MARK: - Error Handling
 
     private var isErrorState: Bool {
         if case .error = state { return true }
@@ -301,6 +327,8 @@ public actor RecorderEngine {
         setState(.error(message))
         emit(.failed(message))
     }
+
+    // MARK: - Duration & Disk Monitoring
 
     /// Poll free disk space every 5s while recording. Warn once at the 2 GB
     /// threshold; below the 500 MB floor, auto-stop so the (fragmented, playable)
@@ -329,8 +357,6 @@ public actor RecorderEngine {
         }
     }
 
-    private var recordingStart: Date?
-
     private func startDurationTicker() {
         recordingStart = Date()
         durationTicker = Task { [weak self] in
@@ -355,7 +381,7 @@ public actor RecorderEngine {
         return max(0, total - pausedWall - pausedNow)
     }
 
-    // MARK: - Pause
+    // MARK: - Pause / Resume
 
     public func pause() {
         guard state == .recording, !paused else { return }
@@ -367,6 +393,8 @@ public actor RecorderEngine {
 
     public func resume() {
         guard state == .recording, paused else { return }
+        // Accumulate this pause interval into the running total before clearing
+        // the start marker, so currentElapsed() never double-counts it.
         if let start = pauseWallStart { pausedWall += Date().timeIntervalSince(start) }
         pauseWallStart = nil
         paused = false

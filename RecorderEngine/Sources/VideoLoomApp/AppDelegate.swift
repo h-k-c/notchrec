@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     static weak var shared: AppDelegate?
 
     let model = RecorderViewModel()
+    private var settingsWindow: NSWindow?
 
     private lazy var island = IslandWindow(model: model)
     private let hotKey = HotKeyCenter()
@@ -44,6 +45,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             .store(in: &cancellables)
     }
+
+    // MARK: - Pill / Island Visibility
 
     private func syncPillVisibility(state: RecorderState, justFinished: Bool) {
         guard isAuralinkRunning else {
@@ -111,6 +114,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         default:
             break
         }
+    }
+
+    // MARK: - Settings window
+
+    func openSettingsWindow() {
+        if let w = settingsWindow, w.isVisible {
+            w.makeKeyAndOrderFront(nil)
+            w.orderFrontRegardless()
+            NSApp.activate(ignoringOtherApps: true)
+            return
+        }
+        let view = SettingsView(model: model)
+        let hosting = NSHostingController(rootView: view)
+        let w = NSWindow(contentViewController: hosting)
+        w.title = "VideoLoom 设置"
+        w.styleMask = [.titled, .closable]
+        w.isReleasedWhenClosed = false
+        w.center()
+        w.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
+        settingsWindow = w
+        w.makeKeyAndOrderFront(nil)
+        w.orderFrontRegardless()
+        NSApp.activate(ignoringOtherApps: true)
     }
 
     // MARK: - Private

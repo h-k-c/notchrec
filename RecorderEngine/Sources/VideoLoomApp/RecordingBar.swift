@@ -66,6 +66,8 @@ struct RecordingBar: View {
 
     private var shownElapsed: TimeInterval { model.elapsed }
 
+    // MARK: - Source Helpers
+
     /// Glyph fallback for the recording-source indicator.
     private var sourceGlyph: String {
         switch model.sourceKind {
@@ -100,6 +102,8 @@ struct RecordingBar: View {
         }
     }
 
+    // MARK: - Subviews
+
     private var recIndicator: some View {
         HStack(spacing: 6) {
             PulsingDot(color: liveColor, pulsing: !paused, size: 9)
@@ -124,6 +128,8 @@ struct RecordingBar: View {
             .padding(.horizontal, 5)
             .help("磁盘空间不足：剩余 \(bytes / 1_000_000) MB，即将自动停止")
     }
+
+    // MARK: - Controls
 
     private var controls: some View {
         HStack(spacing: 1) {
