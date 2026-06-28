@@ -7,4 +7,11 @@ public enum RecorderState: Sendable, Equatable {
     case recording
     case stopping
     case error(String)
+
+    public var isActive: Bool {
+        switch self {
+        case .recording, .preparing, .stopping: return true
+        default: return false
+        }
+    }
 }

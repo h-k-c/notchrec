@@ -20,7 +20,7 @@ struct RecordingBar: View {
             Timecode(seconds: model.elapsed, size: 18)
             if !minimized {
                 PillDivider()
-                MicMeter(active: model.micEnabled)
+                MicMeter(active: model.deviceConfig.micEnabled)
             }
             if let bytes = model.diskWarningBytes {
                 lowDiskBadge(bytes)
@@ -50,7 +50,7 @@ struct RecordingBar: View {
     // MARK: - Source Helpers
 
     private var sourceGlyph: String {
-        switch model.sourceKind {
+        switch model.sourceSelection.kind {
         case .display: return "display"
         case .region: return "crop"
         case .window, .application: return "macwindow"
@@ -58,11 +58,11 @@ struct RecordingBar: View {
     }
 
     private var sourceIcon: NSImage? {
-        switch model.sourceKind {
+        switch model.sourceSelection.kind {
         case .display, .region: return nil
-        case .application: return appIcon(for: model.selectedAppBundleID)
+        case .application: return appIcon(for: model.sourceSelection.appBundleID)
         case .window:
-            let bundle = model.windows.first(where: { $0.id == model.selectedWindowID })?.bundleID
+            let bundle = model.windows.first(where: { $0.id == model.sourceSelection.windowID })?.bundleID
             return appIcon(for: bundle)
         }
     }
@@ -97,7 +97,7 @@ struct RecordingBar: View {
     private var controls: some View {
         HStack(spacing: 1) {
             CircleControl(systemName: paused ? "play.fill" : "pause.fill") { model.togglePause() }
-            CircleControl(systemName: model.micEnabled ? "mic.fill" : "mic.slash.fill") { model.toggleMic() }
+            CircleControl(systemName: model.deviceConfig.micEnabled ? "mic.fill" : "mic.slash.fill") { model.toggleMic() }
             if !minimized {
                 ScreenshotButton(thumbnail: model.shotThumbnail) { model.screenshot() }
                 CircleControl(systemName: "pencil.tip", active: model.annotating) { model.toggleAnnotate() }

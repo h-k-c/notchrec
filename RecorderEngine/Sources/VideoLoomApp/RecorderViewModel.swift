@@ -23,18 +23,8 @@ final class RecorderViewModel: ObservableObject {
     @Published private(set) var cameras: [DeviceInfo] = []
     @Published private(set) var microphones: [DeviceInfo] = []
 
-    @Published var sourceKind: SourceKind = .display { didSet { if sourceKind != oldValue { syncRegionIndicator() } } }
-    @Published var selectedDisplayID: CGDirectDisplayID?
-    @Published var selectedWindowID: CGWindowID?
-    @Published var selectedAppBundleID: String?
-    @Published var selectedRegion: CGRect?
-    @Published var selectedRegionDisplayID: CGDirectDisplayID?
-
-    @Published var cameraEnabled = false
-    @Published var selectedCameraID: String?
-    @Published var micEnabled = false
-    @Published var selectedMicID: String?
-    @Published var systemAudioEnabled = false
+    @Published var sourceSelection = SourceSelection() { didSet { if sourceSelection.kind != oldValue.kind { syncRegionIndicator() } } }
+    @Published var deviceConfig = DeviceConfig()
     @Published var settings = RecorderSettings.load()
 
     @Published private(set) var annotating = false
@@ -90,7 +80,7 @@ final class RecorderViewModel: ObservableObject {
                     self.endOverlays()
                     self.lastOutput = url; self.elapsed = 0; self.justFinished = true
                     NotificationService.recordingSaved(url)
-                    if self.settings.exportAudioFile && (self.micEnabled || self.systemAudioEnabled) {
+                    if self.settings.exportAudioFile && (self.deviceConfig.micEnabled || self.deviceConfig.systemAudioEnabled) {
                         Task { await AudioExporter.export(from: url) }
                     }
                 case .failed(let message):
@@ -108,11 +98,11 @@ final class RecorderViewModel: ObservableObject {
                 guard let self else { return }
                 self.cameras = catalog.cameras
                 self.microphones = catalog.microphones
-                if self.selectedCameraID == nil || !catalog.cameras.contains(where: { $0.id == self.selectedCameraID }) {
-                    self.selectedCameraID = catalog.cameras.first?.id
+                if self.deviceConfig.cameraID == nil || !catalog.cameras.contains(where: { $0.id == self.deviceConfig.cameraID }) {
+                    self.deviceConfig.cameraID = catalog.cameras.first?.id
                 }
-                if self.selectedMicID == nil || !catalog.microphones.contains(where: { $0.id == self.selectedMicID }) {
-                    self.selectedMicID = catalog.microphones.first?.id
+                if self.deviceConfig.micID == nil || !catalog.microphones.contains(where: { $0.id == self.deviceConfig.micID }) {
+                    self.deviceConfig.micID = catalog.microphones.first?.id
                 }
             }
         }
@@ -123,17 +113,17 @@ final class RecorderViewModel: ObservableObject {
     func refreshSources() async {
         cameras = engine.availableCameras()
         microphones = engine.availableMicrophones()
-        if selectedCameraID == nil { selectedCameraID = cameras.first?.id }
-        if selectedMicID == nil { selectedMicID = microphones.first?.id }
+        if deviceConfig.cameraID == nil { deviceConfig.cameraID = cameras.first?.id }
+        if deviceConfig.micID == nil { deviceConfig.micID = microphones.first?.id }
         do {
             displays = try await engine.availableDisplays()
             windows = try await engine.availableWindows()
             applications = try await engine.availableApplications()
-            if selectedDisplayID == nil {
-                selectedDisplayID = displays.first(where: { $0.isMain })?.id ?? displays.first?.id
+            if sourceSelection.displayID == nil {
+                sourceSelection.displayID = displays.first(where: { $0.isMain })?.id ?? displays.first?.id
             }
-            if selectedWindowID == nil { selectedWindowID = windows.first?.id }
-            if selectedAppBundleID == nil { selectedAppBundleID = applications.first?.id }
+            if sourceSelection.windowID == nil { sourceSelection.windowID = windows.first?.id }
+            if sourceSelection.appBundleID == nil { sourceSelection.appBundleID = applications.first?.id }
             if permissionMissing == .screen { permissionMissing = nil; errorMessage = nil }
         } catch {
             let e = error as NSError
@@ -148,32 +138,32 @@ final class RecorderViewModel: ObservableObject {
 
     // MARK: - Camera / Mic
 
-    func isCameraOn(_ id: String) -> Bool { cameraEnabled && selectedCameraID == id }
-    func isMicOn(_ id: String) -> Bool { micEnabled && selectedMicID == id }
+    func isCameraOn(_ id: String) -> Bool { deviceConfig.cameraEnabled && deviceConfig.cameraID == id }
+    func isMicOn(_ id: String) -> Bool { deviceConfig.micEnabled && deviceConfig.micID == id }
 
     func selectCamera(_ id: String) {
-        if isCameraOn(id) { cameraEnabled = false } else { selectedCameraID = id; cameraEnabled = true }
+        if isCameraOn(id) { deviceConfig.cameraEnabled = false } else { deviceConfig.cameraID = id; deviceConfig.cameraEnabled = true }
     }
 
     func selectMic(_ id: String) {
-        if isMicOn(id) { micEnabled = false } else { selectedMicID = id; micEnabled = true }
+        if isMicOn(id) { deviceConfig.micEnabled = false } else { deviceConfig.micID = id; deviceConfig.micEnabled = true }
     }
 
     func toggleCamera() {
-        cameraEnabled.toggle()
-        if cameraEnabled, selectedCameraID == nil { selectedCameraID = cameras.first?.id }
+        deviceConfig.cameraEnabled.toggle()
+        if deviceConfig.cameraEnabled, deviceConfig.cameraID == nil { deviceConfig.cameraID = cameras.first?.id }
         guard state == .recording else { return }
-        if cameraEnabled {
+        if deviceConfig.cameraEnabled {
             let diameter = cameraBubbleDiameter()
-            cameraPreview.show(deviceID: selectedCameraID, corner: settings.bubbleCorner, diameter: diameter)
+            cameraPreview.show(deviceID: deviceConfig.cameraID, corner: settings.bubbleCorner, diameter: diameter)
         } else {
             cameraPreview.hide()
         }
     }
 
     func toggleMic() {
-        micEnabled.toggle()
-        if micEnabled, selectedMicID == nil { selectedMicID = microphones.first?.id }
+        deviceConfig.micEnabled.toggle()
+        if deviceConfig.micEnabled, deviceConfig.micID == nil { deviceConfig.micID = microphones.first?.id }
     }
 
     // MARK: - Recording Control
@@ -207,18 +197,18 @@ final class RecorderViewModel: ObservableObject {
         regionSelector.onCancelIndicator = { [weak self] in self?.clearRegion() }
         regionSelector.beginSelection { [weak self] selection in
             guard let self, let selection else { return }
-            self.selectedRegion = selection.rect
-            self.selectedRegionDisplayID = selection.displayID
-            self.sourceKind = .region
+            self.sourceSelection.region = selection.rect
+            self.sourceSelection.regionDisplayID = selection.displayID
+            self.sourceSelection.kind = .region
             self.syncRegionIndicator()
         }
     }
 
     func clearRegion() {
-        selectedRegion = nil
-        selectedRegionDisplayID = nil
+        sourceSelection.region = nil
+        sourceSelection.regionDisplayID = nil
         regionSelector.clearIndicator()
-        if sourceKind == .region { sourceKind = .display }
+        if sourceSelection.kind == .region { sourceSelection.kind = .display }
     }
 
     func togglePause() {
@@ -232,28 +222,27 @@ final class RecorderViewModel: ObservableObject {
     }
 
     func start() async {
-        guard let source = CaptureSourceResolver.resolve(
-            kind: sourceKind, displayID: selectedDisplayID, windowID: selectedWindowID,
-            appBundleID: selectedAppBundleID, region: selectedRegion, regionDisplayID: selectedRegionDisplayID
-        ) else { showError(L.selectSourceFirst); return }
+        guard let source = CaptureSourceResolver.resolve(source: sourceSelection) else {
+            showError(L.selectSourceFirst); return
+        }
 
-        if let missing = await PermissionsService.ensure(camera: cameraEnabled, microphone: micEnabled) {
+        if let missing = await PermissionsService.ensure(camera: deviceConfig.cameraEnabled, microphone: deviceConfig.micEnabled) {
             permissionMissing = missing
             showError(L.permissionRequired(for: PermissionsService.label(missing)), autoClear: false)
             return
         }
         permissionMissing = nil; justFinished = false; diskWarningBytes = nil; paused = false
 
-        if cameraEnabled {
-            cameraPreview.show(deviceID: selectedCameraID, corner: settings.bubbleCorner,
+        if deviceConfig.cameraEnabled {
+            cameraPreview.show(deviceID: deviceConfig.cameraID, corner: settings.bubbleCorner,
                                diameter: cameraBubbleDiameter())
         }
         let config = RecordingConfig(
             source: source, fps: settings.fps, codec: settings.codec, quality: settings.quality,
             resolution: settings.resolution, showsCursor: true, outputDirectory: settings.outputDirectory,
             camera: nil, cameraBubble: settings.bubbleLayout,
-            microphone: micEnabled ? microphones.first(where: { $0.id == selectedMicID }) : nil,
-            captureSystemAudio: systemAudioEnabled
+            microphone: deviceConfig.micEnabled ? microphones.first(where: { $0.id == deviceConfig.micID }) : nil,
+            captureSystemAudio: deviceConfig.systemAudioEnabled
         )
         do {
             errorMessage = nil
@@ -303,9 +292,9 @@ final class RecorderViewModel: ObservableObject {
         case .recording, .preparing, .stopping: recording = true
         default: recording = false
         }
-        if sourceKind == .region, let rect = selectedRegion, let id = selectedRegionDisplayID, !recording {
+        if sourceSelection.kind == .region, let rect = sourceSelection.region, let id = sourceSelection.regionDisplayID, !recording {
             regionSelector.showIndicator(.init(displayID: id, rect: rect)) { [weak self] sel in
-                self?.selectedRegion = sel.rect; self?.selectedRegionDisplayID = sel.displayID
+                self?.sourceSelection.region = sel.rect; self?.sourceSelection.regionDisplayID = sel.displayID
             }
         } else {
             regionSelector.hideIndicator()

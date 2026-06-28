@@ -57,7 +57,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
 
-        let busy = Self.isRecording(state) || justFinished
+        let busy = state.isActive || justFinished
         if busy {
             pendingPillShow?.cancel()
             if !hiddenForIsland {
@@ -72,7 +72,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             pendingPillShow?.cancel()
             let work = DispatchWorkItem { [weak self] in
                 guard let self else { return }
-                guard !Self.isRecording(self.model.state), !self.model.justFinished else { return }
+                guard !self.model.state.isActive, !self.model.justFinished else { return }
                 self.hiddenForIsland = false
                 self.island.show()
             }
@@ -144,7 +144,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func setupIslandBridge() {
         let bridge = IslandBridge.shared
         bridge.bind(to: model)
-        bridge.installPlugin()
+        bridge.onCommand = { [weak self] command in
+            self?.executeIslandCommand(command)
+        }
+        PluginInstaller.install()
         bridge.startWatchingCommands()
     }
 
@@ -154,10 +157,4 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ).isEmpty
     }
 
-    private static func isRecording(_ state: RecorderState) -> Bool {
-        switch state {
-        case .recording, .preparing, .stopping: return true
-        default: return false
-        }
-    }
 }

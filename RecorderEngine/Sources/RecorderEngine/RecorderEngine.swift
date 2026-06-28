@@ -229,10 +229,7 @@ public actor RecorderEngine {
     @discardableResult
     public func stop() async throws -> URL {
         guard state == .recording else {
-            throw NSError(
-                domain: "RecorderEngine", code: 2,
-                userInfo: [NSLocalizedDescriptionKey: "Not recording"]
-            )
+            throw RecorderEngineError.notRecording
         }
         setState(.stopping)
         durationTicker?.cancel()
@@ -243,12 +240,17 @@ public actor RecorderEngine {
         do {
             try await capturer?.stop()
             guard let writer else {
-                throw NSError(
-                    domain: "RecorderEngine", code: 3,
-                    userInfo: [NSLocalizedDescriptionKey: "No active writer"]
+                throw RecorderEngineError.writerFailed(
+                    NSError(domain: "RecorderEngine", code: 3,
+                            userInfo: [NSLocalizedDescriptionKey: "No active writer"])
                 )
             }
-            let url = try await writer.finish()
+            let url: URL
+            do {
+                url = try await writer.finish()
+            } catch {
+                throw RecorderEngineError.writerFailed(error)
+            }
             await teardown()
             setState(.idle)
             emit(.finished(url))
@@ -269,8 +271,7 @@ public actor RecorderEngine {
     /// URL. Only valid while recording.
     public func screenshot() async throws -> URL {
         guard state == .recording, let resolved, let outputURL else {
-            throw NSError(domain: "RecorderEngine", code: 4,
-                          userInfo: [NSLocalizedDescriptionKey: "Not recording"])
+            throw RecorderEngineError.notRecording
         }
         let config = SCStreamConfiguration()
         config.width = resolved.width
@@ -297,13 +298,17 @@ public actor RecorderEngine {
         guard let dest = CGImageDestinationCreateWithURL(
             url as CFURL, UTType.png.identifier as CFString, 1, nil
         ) else {
-            throw NSError(domain: "RecorderEngine", code: 5,
-                          userInfo: [NSLocalizedDescriptionKey: "Couldn't create PNG"])
+            throw RecorderEngineError.captureFailed(
+                NSError(domain: "RecorderEngine", code: 5,
+                        userInfo: [NSLocalizedDescriptionKey: "Couldn't create PNG"])
+            )
         }
         CGImageDestinationAddImage(dest, image, nil)
         guard CGImageDestinationFinalize(dest) else {
-            throw NSError(domain: "RecorderEngine", code: 6,
-                          userInfo: [NSLocalizedDescriptionKey: "Couldn't write PNG"])
+            throw RecorderEngineError.captureFailed(
+                NSError(domain: "RecorderEngine", code: 6,
+                        userInfo: [NSLocalizedDescriptionKey: "Couldn't write PNG"])
+            )
         }
     }
 

@@ -10,6 +10,7 @@ final class IslandBridge {
     static let shared = IslandBridge()
 
     var onDismiss: (() -> Void)?
+    var onCommand: ((String) -> Void)?
 
     private let stateFile: URL
     private let commandFile: URL
@@ -35,32 +36,30 @@ final class IslandBridge {
             state: model.state,
             paused: model.paused,
             elapsed: model.elapsed,
-            micEnabled: model.micEnabled,
-            cameraEnabled: model.cameraEnabled,
+            micEnabled: model.deviceConfig.micEnabled,
+            cameraEnabled: model.deviceConfig.cameraEnabled,
             annotating: model.annotating,
-            sourceKind: model.sourceKind
+            sourceKind: model.sourceSelection.kind
         )
 
         // Observe all state that affects the island display.
         Publishers.CombineLatest4(
             model.$state,
             model.$paused,
-            model.$micEnabled,
+            model.$deviceConfig,
             model.$annotating
         )
-        .combineLatest(model.$cameraEnabled)
         .receive(on: RunLoop.main)
-        .sink { [weak self, weak model] combined, cameraEnabled in
+        .sink { [weak self, weak model] state, paused, deviceConfig, annotating in
             guard let self, let model else { return }
-            let (state, paused, micEnabled, annotating) = combined
             self.writeRecordingState(
                 state: state,
                 paused: paused,
                 elapsed: model.elapsed,
-                micEnabled: micEnabled,
-                cameraEnabled: cameraEnabled,
+                micEnabled: deviceConfig.micEnabled,
+                cameraEnabled: deviceConfig.cameraEnabled,
                 annotating: annotating,
-                sourceKind: model.sourceKind
+                sourceKind: model.sourceSelection.kind
             )
         }
         .store(in: &cancellables)
@@ -84,10 +83,10 @@ final class IslandBridge {
                     state: model.state,
                     paused: model.paused,
                     elapsed: model.elapsed,
-                    micEnabled: model.micEnabled,
-                    cameraEnabled: model.cameraEnabled,
+                    micEnabled: model.deviceConfig.micEnabled,
+                    cameraEnabled: model.deviceConfig.cameraEnabled,
                     annotating: model.annotating,
-                    sourceKind: model.sourceKind
+                    sourceKind: model.sourceSelection.kind
                 )
             }
             .store(in: &cancellables)
@@ -231,101 +230,7 @@ final class IslandBridge {
         // Clear so we don't re-process on next write event.
         try? Data().write(to: commandFile)
 
-        AppDelegate.shared?.executeIslandCommand(command)
+        onCommand?(command)
     }
 
-    // MARK: - Plugin installation
-
-    /// Returns true if the installed plugin was built from the same source binary.
-    /// We record the source binary's size+mtime in a sidecar file next to the
-    /// installed binary, and skip the copy when they match. This avoids comparing
-    /// file content (which differs due to different signatures) and prevents
-    /// unnecessary plugin restarts on every launch.
-    private func pluginUpToDate(src: URL, dstDir: URL) -> Bool {
-        let sidecar = dstDir.appendingPathComponent(".plugin-stamp")
-        guard
-            let attrs = try? FileManager.default.attributesOfItem(atPath: src.path),
-            let mtime = attrs[.modificationDate] as? Date,
-            let size  = attrs[.size] as? Int,
-            let stamp = try? String(contentsOf: sidecar, encoding: .utf8)
-        else { return false }
-        return stamp == "\(size)-\(mtime.timeIntervalSince1970)"
-    }
-
-    private func writePluginStamp(src: URL, dstDir: URL) {
-        guard
-            let attrs = try? FileManager.default.attributesOfItem(atPath: src.path),
-            let mtime = attrs[.modificationDate] as? Date,
-            let size  = attrs[.size] as? Int
-        else { return }
-        let stamp = "\(size)-\(mtime.timeIntervalSince1970)"
-        try? stamp.write(to: dstDir.appendingPathComponent(".plugin-stamp"),
-                         atomically: true, encoding: .utf8)
-    }
-
-    func installPlugin() {
-        let pluginsDir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Auralink/Plugins")
-        try? FileManager.default.createDirectory(at: pluginsDir, withIntermediateDirectories: true)
-
-        let bundleDir = pluginsDir.appendingPathComponent("com.videoloom.recorder.pingplugin")
-        let contentsDir = bundleDir.appendingPathComponent("Contents")
-        try? FileManager.default.createDirectory(at: contentsDir, withIntermediateDirectories: true)
-
-        let manifest = """
-        {
-          "id": "com.videoloom.recorder",
-          "name": "VideoLoom",
-          "version": "1.0.0",
-          "protocolVersion": "2.0",
-          "author": "VideoLoom",
-          "category": "tools",
-          "executable": "VideoLoomPlugin",
-          "slots": ["compact", "expanded"],
-          "runMode": "always",
-          "description": "录屏控制器",
-          "icon": { "sfSymbol": "record.circle.fill", "color": "#FF3B30" }
-        }
-        """
-        try? manifest.data(using: .utf8)?.write(
-            to: contentsDir.appendingPathComponent("manifest.json"),
-            options: .atomic
-        )
-
-        // Copy plugin binary from the same directory as VideoLoomApp.
-        let execSrc = URL(fileURLWithPath: CommandLine.arguments[0])
-            .deletingLastPathComponent()
-            .appendingPathComponent("VideoLoomPlugin")
-        guard FileManager.default.isExecutableFile(atPath: execSrc.path) else { return }
-
-        let execDst = bundleDir.appendingPathComponent("VideoLoomPlugin")
-
-        // Skip copy if the installed plugin came from the same source build.
-        // Replacing unnecessarily causes Auralink to restart the plugin process,
-        // which tears down the kqueue watch and causes the island to miss events.
-        if pluginUpToDate(src: execSrc, dstDir: bundleDir) { return }
-
-        try? FileManager.default.removeItem(at: execDst)
-        try? FileManager.default.copyItem(at: execSrc, to: execDst)
-        try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: execDst.path)
-
-        // Record stamp before signing (sign happens async).
-        writePluginStamp(src: execSrc, dstDir: bundleDir)
-
-        // Re-sign with the same developer identity used for the main app.
-        DispatchQueue.global(qos: .utility).async {
-            let proc = Process()
-            proc.executableURL = URL(fileURLWithPath: "/usr/bin/codesign")
-            // Sign with the local developer identity. Replace with your own
-            // certificate fingerprint or use "-" for ad-hoc signing in CI.
-            let identity = ProcessInfo.processInfo.environment["VIDEOLOOM_SIGN_IDENTITY"] ?? "-"
-            proc.arguments = [
-                "--force", "--options", "runtime",
-                "--sign", identity,
-                "--timestamp=none", execDst.path
-            ]
-            try? proc.run()
-            proc.waitUntilExit()
-        }
-    }
 }
