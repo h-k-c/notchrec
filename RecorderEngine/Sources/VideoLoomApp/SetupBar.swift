@@ -2,7 +2,6 @@ import AppKit
 import RecorderEngine
 import SwiftUI
 
-/// Reports the expanded setup row's natural width up to `SetupBar`.
 struct RowWidthKey: PreferenceKey {
     static let defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
@@ -16,23 +15,16 @@ struct SetupBar: View {
     @ObservedObject var model: RecorderViewModel
     @Binding var collapsed: Bool
     @State private var recordPressed = false
-    /// Measured natural width of the expanded row, so the collapse animates
-    /// between two *definite* widths (`46 ↔ measured`). Kept **concrete** (not
-    /// optional) and seeded with the panel's launch width: a `nil` frame width
-    /// doesn't interpolate — the first collapse/expand snapped, cutting both ends
-    /// off in one jump — so there must always be a real number to animate from.
     @State private var expandedWidth: CGFloat = 520
 
-    // Collapse is one synchronised "shrink into the orb" morph, all on the shared
-    // `Theme.morph` spring so it reads as a single motion (not a pile of mismatched
-    // timings). The row is scaled by *exactly* the ratio the capsule width shrinks
-    // (`46 / expandedWidth`) about the centre, so the rendered row is always the
-    // same width as the capsule — it can never overflow and get clipped. The orb
-    // just cross-fades (no scaling of its own) to keep the number of moving parts
-    // down, so the transition looks calm instead of busy.
+    private enum Layout {
+        static let collapsedWidth: CGFloat = 46
+        static let pillHeight: CGFloat = 46
+        static let collapseButtonWidth: CGFloat = 28
+        static let collapseButtonHeight: CGFloat = 34
+    }
 
-    /// Scale that makes the full-width row exactly fill the 46pt collapsed capsule.
-    private var collapsedScale: CGFloat { 46 / max(expandedWidth, 1) }
+    private var collapsedScale: CGFloat { Layout.collapsedWidth / max(expandedWidth, 1) }
 
     var body: some View {
         ZStack {
@@ -48,7 +40,7 @@ struct SetupBar: View {
                 .opacity(collapsed ? 1 : 0)
                 .allowsHitTesting(collapsed)
         }
-        .frame(width: collapsed ? 46 : expandedWidth, height: 46)
+        .frame(width: collapsed ? Layout.collapsedWidth : expandedWidth, height: Layout.pillHeight)
         .animation(Theme.morph, value: collapsed)
         .onPreferenceChange(RowWidthKey.self) { w in if w > 1 { expandedWidth = w } }
         .pillGlass()
@@ -57,57 +49,38 @@ struct SetupBar: View {
     private var expandedRow: some View {
         HStack(spacing: 3) {
             collapseButton
-
             PillDivider()
-
-            // Capture modes — screen, region, and a merged window/app selector.
             screenMenu
             regionMenu
-            windowAppMenu
-
+            WindowAppMenu(model: model)
             PillDivider()
-
-            // Device pickers.
             cameraMenu
             micMenu
             audioMenu
-
             PillDivider()
-
             gearMenu
-            recordButton
+            RecordButton(model: model)
         }
         .padding(.horizontal, 12)
     }
 
-    /// Collapsed state: a round glyph. A *tap* expands it; a *drag* (handled by
-    /// the pill-wide `DragGesture` in `ControlPanelView`, which only engages past
-    /// a movement threshold) moves the window without firing this tap. Using a
-    /// plain `onTapGesture` — not a Button — keeps that distinction clean.
     private var expandOrb: some View {
-        ApertureOrb(diameter: 46)
+        ApertureOrb(diameter: Layout.collapsedWidth)
             .contentShape(Circle())
-            .onTapGesture { toggle(false) }
+            .onTapGesture { collapsed = false }
             .help("展开 VideoLoom")
     }
 
     private var collapseButton: some View {
-        Button { toggle(true) } label: {
+        Button { collapsed = true } label: {
             Image(systemName: "arrow.down.right.and.arrow.up.left")
                 .font(.system(size: 13, weight: .semibold))
-                .frame(width: 28, height: 34)
+                .frame(width: Layout.collapseButtonWidth, height: Layout.collapseButtonHeight)
                 .foregroundStyle(Theme.inkDim)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .help("收起为小球")
-    }
-
-    /// Just flip the state — the staggered `.animation(value:)` modifiers in
-    /// `body` own the motion (a `withAnimation` here would override their offset
-    /// timelines and bring the clipping back).
-    private func toggle(_ value: Bool) {
-        collapsed = value
     }
 
     // MARK: - Capture Modes
@@ -132,9 +105,6 @@ struct SetupBar: View {
         .help("屏幕：\(selectedDisplayName ?? "Built-in")")
     }
 
-    /// Region capture — a single action, so it's a plain button: tap to drag out
-    /// a region (re-tapping re-selects). The selection box itself handles moving,
-    /// resizing and clearing (Esc), so there's no menu.
     private var regionMenu: some View {
         Button {
             model.selectRegion()
@@ -148,65 +118,6 @@ struct SetupBar: View {
         .buttonStyle(.plain)
         .disabled(model.displays.isEmpty)
         .help(model.sourceKind == .region ? "区域录制（点按重新框选）" : "框选录制区域")
-    }
-
-    /// Window and application capture merged into one selector. Once a target is
-    /// chosen the button shows that app's real, full-colour icon.
-    private var windowAppMenu: some View {
-        IconMenu(disabled: false) {
-            SourceIcon(systemName: "macwindow.on.rectangle",
-                       appIcon: windowAppIcon,
-                       accent: Theme.purple,
-                       isActive: isWindowApp,
-                       restAccent: true)
-        } menu: {
-            Section("应用") {
-                if model.applications.isEmpty { Text("无应用") }
-                ForEach(model.applications) { a in
-                    Button {
-                        model.sourceKind = .application
-                        model.selectedAppBundleID = a.id
-                    } label: { iconRow("\(a.name) (\(a.windowCount))",
-                                       on: model.sourceKind == .application && model.selectedAppBundleID == a.id,
-                                       appImage: menuIcon(a.id)) }
-                }
-            }
-            Section("窗口") {
-                if model.windows.isEmpty { Text("无窗口") }
-                ForEach(model.windows) { w in
-                    Button {
-                        model.sourceKind = .window
-                        model.selectedWindowID = w.id
-                    } label: { iconRow(windowLabel(w),
-                                       on: model.sourceKind == .window && model.selectedWindowID == w.id,
-                                       appImage: menuIcon(w.bundleID)) }
-                }
-            }
-        }
-        .help("窗口 / 应用：\(windowAppName ?? "未选择")")
-    }
-
-    private var isWindowApp: Bool {
-        model.sourceKind == .window || model.sourceKind == .application
-    }
-
-    /// The full-colour app icon for the current window/app selection, if any.
-    private var windowAppIcon: NSImage? {
-        switch model.sourceKind {
-        case .application: return appIcon(for: model.selectedAppBundleID)
-        case .window:
-            let bundle = model.windows.first(where: { $0.id == model.selectedWindowID })?.bundleID
-            return appIcon(for: bundle)
-        default: return nil
-        }
-    }
-
-    private var windowAppName: String? {
-        switch model.sourceKind {
-        case .application: return selectedAppName
-        case .window: return selectedWindowName
-        default: return nil
-        }
     }
 
     // MARK: - Device Pickers
@@ -280,46 +191,8 @@ struct SetupBar: View {
         .help("更多选项")
     }
 
-    // MARK: - Record Button
-
-    private var recordButton: some View {
-        Button {
-            recordPressed = true
-            model.toggleRecording()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { recordPressed = false }
-        } label: {
-            Circle()
-                .fill(LinearGradient(colors: [Theme.blueLt, Theme.blue],
-                                     startPoint: .top, endPoint: .bottom))
-                .frame(width: 38, height: 38)
-                .overlay(Circle().strokeBorder(Color.white.opacity(0.30), lineWidth: 1))
-                .overlay(
-                    Image(systemName: "video.fill")
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(.white)
-                )
-                .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .padding(.horizontal, 4)
-        .scaleEffect(recordPressed ? 0.85 : 1)
-        .animation(Theme.spring, value: recordPressed)
-        .disabled(isBusy)
-        .opacity(isBusy ? 0.5 : 1)
-        .help("开始录制")
-    }
-
-    private var isBusy: Bool {
-        if case .preparing = model.state { return true }
-        if case .stopping = model.state { return true }
-        return false
-    }
-
     // MARK: - Helpers
 
-    /// A menu row with a leading icon — a full-colour app icon or a device-type
-    /// glyph — and a trailing checkmark when it's the current selection. (A macOS
-    /// menu item has a single image slot, so the checkmark rides in the title.)
     @ViewBuilder
     private func iconRow(_ text: String, on: Bool, appImage: NSImage? = nil, glyph: String? = nil) -> some View {
         Label {
@@ -331,8 +204,6 @@ struct SetupBar: View {
         }
     }
 
-    /// App icon resolved from a bundle id and sized for a menu row, kept full
-    /// colour (non-template) so the menu doesn't tint it to the text colour.
     private func menuIcon(_ bundleID: String?) -> NSImage? {
         guard let img = appIcon(for: bundleID) else { return nil }
         let copy = img.copy() as! NSImage
@@ -346,9 +217,6 @@ struct SetupBar: View {
         return w.appName.isEmpty ? title : "\(w.appName) · \(title)"
     }
 
-    /// A small SF Symbol that hints at the *type* of the selected device — built-in
-    /// vs external display, AirPods/headphones, etc. — falling back to the
-    /// picker's category glyph when the name isn't recognised.
     private func deviceGlyph(_ name: String?, fallback: String) -> String {
         guard let n = name?.lowercased() else { return fallback }
         if n.contains("airpods") { return "airpods" }
@@ -366,17 +234,144 @@ struct SetupBar: View {
     private var selectedDisplayName: String? {
         model.displays.first(where: { $0.id == model.selectedDisplayID })?.name
     }
-    private var selectedWindowName: String? {
-        guard let w = model.windows.first(where: { $0.id == model.selectedWindowID }) else { return nil }
-        return w.appName.isEmpty ? w.title : w.appName
-    }
-    private var selectedAppName: String? {
-        model.applications.first(where: { $0.id == model.selectedAppBundleID })?.name
-    }
     private var selectedCameraName: String? {
         model.cameras.first(where: { $0.id == model.selectedCameraID })?.name
     }
     private var selectedMicName: String? {
         model.microphones.first(where: { $0.id == model.selectedMicID })?.name
+    }
+}
+
+// MARK: - Window / App menu (extracted)
+
+private struct WindowAppMenu: View {
+    @ObservedObject var model: RecorderViewModel
+
+    var body: some View {
+        IconMenu(disabled: false) {
+            SourceIcon(systemName: "macwindow.on.rectangle",
+                       appIcon: currentIcon,
+                       accent: Theme.purple,
+                       isActive: isActive,
+                       restAccent: true)
+        } menu: {
+            Section("应用") {
+                if model.applications.isEmpty { Text("无应用") }
+                ForEach(model.applications) { a in
+                    Button {
+                        model.sourceKind = .application
+                        model.selectedAppBundleID = a.id
+                    } label: { menuRow("\(a.name) (\(a.windowCount))",
+                                       on: model.sourceKind == .application && model.selectedAppBundleID == a.id,
+                                       appImage: scaledIcon(a.id)) }
+                }
+            }
+            Section("窗口") {
+                if model.windows.isEmpty { Text("无窗口") }
+                ForEach(model.windows) { w in
+                    Button {
+                        model.sourceKind = .window
+                        model.selectedWindowID = w.id
+                    } label: { menuRow(windowLabel(w),
+                                       on: model.sourceKind == .window && model.selectedWindowID == w.id,
+                                       appImage: scaledIcon(w.bundleID)) }
+                }
+            }
+        }
+        .help("窗口 / 应用：\(displayName ?? "未选择")")
+    }
+
+    private var isActive: Bool {
+        model.sourceKind == .window || model.sourceKind == .application
+    }
+
+    private var currentIcon: NSImage? {
+        switch model.sourceKind {
+        case .application: return appIcon(for: model.selectedAppBundleID)
+        case .window:
+            let bundle = model.windows.first(where: { $0.id == model.selectedWindowID })?.bundleID
+            return appIcon(for: bundle)
+        default: return nil
+        }
+    }
+
+    private var displayName: String? {
+        switch model.sourceKind {
+        case .application: return model.applications.first(where: { $0.id == model.selectedAppBundleID })?.name
+        case .window:
+            guard let w = model.windows.first(where: { $0.id == model.selectedWindowID }) else { return nil }
+            return w.appName.isEmpty ? w.title : w.appName
+        default: return nil
+        }
+    }
+
+    private func scaledIcon(_ bundleID: String?) -> NSImage? {
+        guard let img = appIcon(for: bundleID) else { return nil }
+        let copy = img.copy() as! NSImage
+        copy.size = NSSize(width: 16, height: 16)
+        copy.isTemplate = false
+        return copy
+    }
+
+    private func windowLabel(_ w: WindowInfo) -> String {
+        let title = w.title.isEmpty ? "Untitled" : w.title
+        return w.appName.isEmpty ? title : "\(w.appName) · \(title)"
+    }
+
+    @ViewBuilder
+    private func menuRow(_ text: String, on: Bool, appImage: NSImage? = nil) -> some View {
+        Label {
+            if on { Text("\(text)  ") + Text(Image(systemName: "checkmark")) }
+            else { Text(text) }
+        } icon: {
+            if let appImage { Image(nsImage: appImage).renderingMode(.original) }
+        }
+    }
+}
+
+// MARK: - Record button (extracted)
+
+private struct RecordButton: View {
+    @ObservedObject var model: RecorderViewModel
+    @State private var pressed = false
+
+    private enum Layout {
+        static let diameter: CGFloat = 38
+        static let iconSize: CGFloat = 15
+        static let hPadding: CGFloat = 4
+        static let pressedScale: CGFloat = 0.85
+    }
+
+    private var isBusy: Bool {
+        if case .preparing = model.state { return true }
+        if case .stopping = model.state { return true }
+        return false
+    }
+
+    var body: some View {
+        Button {
+            pressed = true
+            model.toggleRecording()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { pressed = false }
+        } label: {
+            Circle()
+                .fill(LinearGradient(colors: [Theme.blueLt, Theme.blue],
+                                     startPoint: .top, endPoint: .bottom))
+                .frame(width: Layout.diameter, height: Layout.diameter)
+                .overlay(Circle().strokeBorder(Color.white.opacity(0.30), lineWidth: 1))
+                .overlay(
+                    Image(systemName: "video.fill")
+                        .font(.system(size: Layout.iconSize, weight: .bold))
+                        .foregroundStyle(.white)
+                )
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, Layout.hPadding)
+        .scaleEffect(pressed ? Layout.pressedScale : 1)
+        .animation(Theme.spring, value: pressed)
+        .disabled(isBusy)
+        .opacity(isBusy ? 0.5 : 1)
+        .help("开始录制")
     }
 }

@@ -328,16 +328,21 @@ public actor RecorderEngine {
         emit(.failed(message))
     }
 
+    // MARK: - Timing Constants
+
+    private static let durationTickNanoseconds: UInt64  = 500_000_000   // 0.5 s
+    private static let diskPollNanoseconds:     UInt64  = 5_000_000_000 // 5 s
+
     // MARK: - Duration & Disk Monitoring
 
-    /// Poll free disk space every 5s while recording. Warn once at the 2 GB
+    /// Poll free disk space every 5 s while recording. Warn once at the 2 GB
     /// threshold; below the 500 MB floor, auto-stop so the (fragmented, playable)
     /// file is finalized before a full disk can fail a write.
     private func startDiskMonitor() {
         lowDiskWarned = false
         diskMonitor = Task { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: 5_000_000_000)
+                try? await Task.sleep(nanoseconds: Self.diskPollNanoseconds)
                 if Task.isCancelled { break }
                 guard let self else { break }
                 await self.checkDiskSpace()
@@ -361,7 +366,7 @@ public actor RecorderEngine {
         recordingStart = Date()
         durationTicker = Task { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: 500_000_000)
+                try? await Task.sleep(nanoseconds: Self.durationTickNanoseconds)
                 if Task.isCancelled { break }
                 await self?.tickDuration()
             }

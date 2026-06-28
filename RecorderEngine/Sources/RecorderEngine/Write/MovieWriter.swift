@@ -129,22 +129,34 @@ final class MovieWriter: @unchecked Sendable {
 
         // Audio tracks (AAC). The encoder resamples whatever PCM the sources
         // deliver (mic 44.1/48k, system 48k) to this target format.
-        func makeAudioInput() -> AVAssetWriterInput? {
-            let settings: [String: Any] = [
-                AVFormatIDKey: kAudioFormatMPEG4AAC,
-                AVSampleRateKey: 48_000,
-                AVNumberOfChannelsKey: 2,
-                AVEncoderBitRateKey: 128_000
-            ]
-            let audioInput = AVAssetWriterInput(mediaType: .audio, outputSettings: settings)
-            audioInput.expectsMediaDataInRealTime = true
-            guard writer.canAdd(audioInput) else { return nil }
-            writer.add(audioInput)
-            return audioInput
-        }
-        self.micInput = microphoneEnabled ? makeAudioInput() : nil
-        self.systemAudioInput = systemAudioEnabled ? makeAudioInput() : nil
+        self.micInput = microphoneEnabled ? Self.makeAudioInput(addingTo: writer) : nil
+        self.systemAudioInput = systemAudioEnabled ? Self.makeAudioInput(addingTo: writer) : nil
     }
+
+    private static func makeAudioInput(addingTo writer: AVAssetWriter) -> AVAssetWriterInput? {
+        let settings: [String: Any] = [
+            AVFormatIDKey: kAudioFormatMPEG4AAC,
+            AVSampleRateKey: audioSampleRate,
+            AVNumberOfChannelsKey: audioChannels,
+            AVEncoderBitRateKey: audioBitRate
+        ]
+        let audioInput = AVAssetWriterInput(mediaType: .audio, outputSettings: settings)
+        audioInput.expectsMediaDataInRealTime = true
+        guard writer.canAdd(audioInput) else { return nil }
+        writer.add(audioInput)
+        return audioInput
+    }
+
+    // MARK: - Audio Constants
+
+    private static let audioSampleRate:  Double = 48_000
+    private static let audioChannels:    Int    = 2
+    private static let audioBitRate:     Int    = 128_000
+
+    // MARK: - Video Bitrate Constants
+
+    private static let minVideoBitRate:  Double = 2_000_000
+    private static let maxVideoBitRate:  Double = 80_000_000
 
     // MARK: - Append
 
@@ -156,7 +168,7 @@ final class MovieWriter: @unchecked Sendable {
         // HEVC is ~30% more efficient than H.264 at equal perceptual quality.
         let hevcDiscount: Double = (codec == .hevc) ? 0.7 : 1.0
         let raw = Double(width) * Double(height) * Double(max(fps, 1)) * quality.bitsPerPixel * hevcDiscount
-        return Int(min(max(raw, 2_000_000), 80_000_000))
+        return Int(min(max(raw, minVideoBitRate), maxVideoBitRate))
     }
 
     /// Append one screen-capture video sample buffer (no-camera path). Safe to

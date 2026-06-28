@@ -80,10 +80,14 @@ public struct RecordingConfig: Sendable {
 
     /// Builds a timestamped output URL like `VideoLoom-20260621-143000.mp4`.
     public func makeOutputURL(now: Date = Date()) -> URL {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyyMMdd-HHmmss"
-        let name = "VideoLoom-\(formatter.string(from: now)).mp4"
+        let name = "VideoLoom-\(Self.outputFilenameFormatter.string(from: now)).mp4"
         return outputDirectory.appendingPathComponent(name)
     }
+
+    private static let outputFilenameFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyyMMdd-HHmmss"
+        return f
+    }()
 }

@@ -131,6 +131,15 @@ final class FrameCompositor: @unchecked Sendable {
         return outBuffer
     }
 
+    // MARK: - Bubble Constants
+
+    /// Proportion of `diameter` used as the white ring stroke width.
+    private static let ringWidthFactor:  CGFloat = 0.012
+    /// Falloff half-width (px) for the circle-mask radial gradient — 1 px total for crisp AA.
+    private static let maskFeather:      CGFloat = 0.5
+    /// Alpha of the white ring at its outer edge.
+    private static let ringAlpha:        CGFloat = 0.55
+
     // MARK: - Bubble Construction
 
     /// Builds a circular camera bubble of `diameter` pixels, positioned with its
@@ -160,8 +169,8 @@ final class FrameCompositor: @unchecked Sendable {
         let mask = CIFilter(name: "CIRadialGradient", parameters: [
             "inputCenter": center,
             // Keep the falloff to a single pixel for a crisp, anti-aliased edge.
-            "inputRadius0": radius - 0.5,
-            "inputRadius1": radius + 0.5,
+            "inputRadius0": radius - Self.maskFeather,
+            "inputRadius1": radius + Self.maskFeather,
             "inputColor0": CIColor(red: 1, green: 1, blue: 1, alpha: 1),
             "inputColor1": CIColor(red: 0, green: 0, blue: 0, alpha: 0),
         ])?.outputImage?.cropped(to: CGRect(x: 0, y: 0, width: diameter, height: diameter))
@@ -174,13 +183,13 @@ final class FrameCompositor: @unchecked Sendable {
         ])?.outputImage ?? scaled
 
         // Nice-to-have: subtle white ring drawn cheaply as a thin gradient band.
-        let ringWidth: CGFloat = max(1, diameter * 0.012)
+        let ringWidth: CGFloat = max(1, diameter * Self.ringWidthFactor)
         if let ring = CIFilter(name: "CIRadialGradient", parameters: [
             "inputCenter": center,
             "inputRadius0": radius - ringWidth,
             "inputRadius1": radius,
             "inputColor0": CIColor(red: 1, green: 1, blue: 1, alpha: 0),
-            "inputColor1": CIColor(red: 1, green: 1, blue: 1, alpha: 0.55),
+            "inputColor1": CIColor(red: 1, green: 1, blue: 1, alpha: Self.ringAlpha),
         ])?.outputImage?.cropped(to: CGRect(x: 0, y: 0, width: diameter, height: diameter)),
            let ringMasked = CIFilter(name: "CIBlendWithMask", parameters: [
                kCIInputImageKey: ring,

@@ -13,6 +13,10 @@ final class ScreenCapturer: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
     private(set) var outputWidth = 0
     private(set) var outputHeight = 0
 
+    /// Number of frames SCStream may buffer before dropping. Enough headroom to
+    /// absorb brief encoder stalls without over-allocating memory.
+    private static let streamQueueDepth = 6
+
     private var stream: SCStream?
     private let sampleQueue = DispatchQueue(label: "com.auralink.recorder.capture")
     private let audioQueue = DispatchQueue(label: "com.auralink.recorder.capture.audio")
@@ -55,7 +59,7 @@ final class ScreenCapturer: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
         // interpreted as sRGB/709 by players and looked washed out).
         config.colorSpaceName = CGColorSpace.displayP3
         config.showsCursor = showsCursor
-        config.queueDepth = 6
+        config.queueDepth = Self.streamQueueDepth
         // Region capture crops to a sub-rect of the display content.
         if let sourceRect = resolved.sourceRect {
             config.sourceRect = sourceRect

@@ -6,46 +6,30 @@ import SwiftUI
 
 struct RecordingBar: View {
     @ObservedObject var model: RecorderViewModel
-    /// Recording starts in the compact form (just source · timer · pause · mic ·
-    /// stop). The ↖↘ button expands it to reveal the REC meter and extra tools.
     @State private var minimized = true
-    /// Quick white "shutter" flash over the pill, fired on each screenshot.
     @State private var shutterFlash = false
 
     private var paused: Bool { model.paused }
-
-    /// Red while live, amber while paused — used only for the small pulsing dot /
-    /// label, not as a whole-bar wash (which read as alarming).
     private var liveColor: Color { paused ? Theme.orange : Theme.red }
 
     var body: some View {
         HStack(spacing: 2) {
-            // Source icon only — no text label.
             SourceIcon(systemName: sourceGlyph, appIcon: sourceIcon, accent: Theme.blue, isActive: true)
-
             PillDivider()
-
             recIndicator
-
-            Timecode(seconds: shownElapsed, size: 18)
-
+            Timecode(seconds: model.elapsed, size: 18)
             if !minimized {
                 PillDivider()
                 MicMeter(active: model.micEnabled)
             }
-
             if let bytes = model.diskWarningBytes {
                 lowDiskBadge(bytes)
             }
-
             controls
         }
         .padding(.horizontal, 12)
         .frame(height: 46)
-        // Same neutral glass as the setup bar — no red wash or border (it looked
-        // alarming). The recording state reads from the small pulsing dot instead.
         .pillGlass()
-        // Camera "咔嚓" flash.
         .overlay(
             Capsule(style: .continuous)
                 .fill(.white)
@@ -56,7 +40,6 @@ struct RecordingBar: View {
         .onChange(of: model.shotToken) { _, _ in fireShutter() }
     }
 
-    /// Snap the pill white, then fade it back — the camera "咔嚓".
     private func fireShutter() {
         shutterFlash = true
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
@@ -64,11 +47,8 @@ struct RecordingBar: View {
         }
     }
 
-    private var shownElapsed: TimeInterval { model.elapsed }
-
     // MARK: - Source Helpers
 
-    /// Glyph fallback for the recording-source indicator.
     private var sourceGlyph: String {
         switch model.sourceKind {
         case .display: return "display"
@@ -77,21 +57,6 @@ struct RecordingBar: View {
         }
     }
 
-    /// Short text label shown next to the source icon during recording.
-    private var sourceLabel: String? {
-        switch model.sourceKind {
-        case .display:
-            return model.displays.first(where: { $0.id == model.selectedDisplayID })?.name
-        case .region:
-            return "区域"
-        case .application:
-            return model.applications.first(where: { $0.id == model.selectedAppBundleID })?.name
-        case .window:
-            return model.windows.first(where: { $0.id == model.selectedWindowID })?.appName
-        }
-    }
-
-    /// Full-colour app icon when a window/app is being recorded.
     private var sourceIcon: NSImage? {
         switch model.sourceKind {
         case .display, .region: return nil
@@ -119,8 +84,6 @@ struct RecordingBar: View {
         .padding(.trailing, 2)
     }
 
-    /// Amber warning when the output volume is running low (the engine auto-stops
-    /// if it keeps dropping). Shows the remaining space in its tooltip.
     private func lowDiskBadge(_ bytes: Int64) -> some View {
         Image(systemName: "externaldrive.fill.badge.exclamationmark")
             .font(.system(size: 14, weight: .semibold))
@@ -133,24 +96,16 @@ struct RecordingBar: View {
 
     private var controls: some View {
         HStack(spacing: 1) {
-            CircleControl(systemName: paused ? "play.fill" : "pause.fill") {
-                model.togglePause()
-            }
-            CircleControl(systemName: model.micEnabled ? "mic.fill" : "mic.slash.fill") {
-                model.toggleMic()
-            }
+            CircleControl(systemName: paused ? "play.fill" : "pause.fill") { model.togglePause() }
+            CircleControl(systemName: model.micEnabled ? "mic.fill" : "mic.slash.fill") { model.toggleMic() }
             if !minimized {
                 ScreenshotButton(thumbnail: model.shotThumbnail) { model.screenshot() }
-                CircleControl(systemName: "pencil.tip", active: model.annotating) {
-                    model.toggleAnnotate()
-                }
+                CircleControl(systemName: "pencil.tip", active: model.annotating) { model.toggleAnnotate() }
             }
             CircleControl(systemName: minimized ? "arrow.up.left.and.arrow.down.right" : "minus") {
                 minimized.toggle()
             }
-            CircleControl(systemName: "stop.fill", stop: true) {
-                model.toggleRecording()
-            }
+            CircleControl(systemName: "stop.fill", stop: true) { model.toggleRecording() }
         }
         .padding(.leading, 2)
     }
@@ -158,12 +113,17 @@ struct RecordingBar: View {
 
 // MARK: - Screenshot button
 
-/// The camera control that, right after a capture, shows the screenshot's
-/// thumbnail popping *into* the icon — it springs in from a larger scale and
-/// settles onto the button, reading as "the shot landed here".
 private struct ScreenshotButton: View {
     let thumbnail: NSImage?
     let action: () -> Void
+
+    private enum Layout {
+        static let thumbnailSize: CGFloat = 22
+        static let cornerRadius: CGFloat = 5
+        static let springResponse: Double = 0.34
+        static let springDamping: Double = 0.62
+        static let appearScale: Double = 2.2
+    }
 
     var body: some View {
         CircleControl(systemName: "camera.fill", action: action)
@@ -172,18 +132,19 @@ private struct ScreenshotButton: View {
                     Image(nsImage: thumbnail)
                         .resizable()
                         .scaledToFill()
-                        .frame(width: 22, height: 22)
-                        .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+                        .frame(width: Layout.thumbnailSize, height: Layout.thumbnailSize)
+                        .clipShape(RoundedRectangle(cornerRadius: Layout.cornerRadius, style: .continuous))
                         .overlay(
-                            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                            RoundedRectangle(cornerRadius: Layout.cornerRadius, style: .continuous)
                                 .strokeBorder(.white, lineWidth: 1)
                         )
                         .shadow(color: .black.opacity(0.3), radius: 2, y: 1)
-                        .transition(.scale(scale: 2.2).combined(with: .opacity))
+                        .transition(.scale(scale: Layout.appearScale).combined(with: .opacity))
                         .allowsHitTesting(false)
                 }
             }
-            .animation(.spring(response: 0.34, dampingFraction: 0.62), value: thumbnail != nil)
+            .animation(.spring(response: Layout.springResponse, dampingFraction: Layout.springDamping),
+                       value: thumbnail != nil)
     }
 }
 
@@ -202,22 +163,8 @@ struct FinishedBar: View {
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(Theme.ink)
                 .lineLimit(1)
-
-            Button("打开文件") {
-                if let url = model.lastOutput { NSWorkspace.shared.activateFileViewerSelecting([url]) }
-            }
-            .buttonStyle(.plain)
-            .font(.system(size: 13, weight: .semibold))
-            .foregroundStyle(.white)
-            .padding(.horizontal, 14).frame(height: 30)
-            .background(Capsule().fill(Theme.blue))
-
-            Button("完成") { model.justFinished = false }
-                .buttonStyle(.plain)
-                .font(.system(size: 13))
-                .foregroundStyle(Theme.inkDim)
-                .padding(.horizontal, 12).frame(height: 30)
-                .background(Capsule().fill(Color.black.opacity(0.06)))
+            FinishedOpenButton(url: model.lastOutput)
+            FinishedDismissButton { model.justFinished = false }
         }
         .padding(.horizontal, 16)
         .frame(height: 48)
@@ -226,5 +173,31 @@ struct FinishedBar: View {
             Capsule(style: .continuous)
                 .strokeBorder(Theme.green.opacity(0.38), lineWidth: 1)
         )
+    }
+}
+
+private struct FinishedOpenButton: View {
+    let url: URL?
+    var body: some View {
+        Button("打开文件") {
+            if let url { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+        }
+        .buttonStyle(.plain)
+        .font(.system(size: 13, weight: .semibold))
+        .foregroundStyle(.white)
+        .padding(.horizontal, 14).frame(height: 30)
+        .background(Capsule().fill(Theme.blue))
+    }
+}
+
+private struct FinishedDismissButton: View {
+    let action: () -> Void
+    var body: some View {
+        Button("完成", action: action)
+            .buttonStyle(.plain)
+            .font(.system(size: 13))
+            .foregroundStyle(Theme.inkDim)
+            .padding(.horizontal, 12).frame(height: 30)
+            .background(Capsule().fill(Color.black.opacity(0.06)))
     }
 }

@@ -3,14 +3,7 @@ import SwiftUI
 
 // MARK: - Native frosted glass
 
-/// A real macOS frosted-glass surface: an `NSVisualEffectView` (light aqua
-/// vibrancy) that genuinely blurs the desktop behind the window. Clipped to a
-/// capsule via its own mask so the corners stay crisp as the pill resizes.
 struct VisualEffectBackground: NSViewRepresentable {
-    // .popover is the light vibrancy used by macOS menus/popovers — it stays
-    // visually stable when the floating panel loses focus, unlike
-    // .underWindowBackground which noticeably fades. Commit 504b13e confirmed
-    // .popover keeps blur alive on focus loss.
     var material: NSVisualEffectView.Material = .popover
     var blending: NSVisualEffectView.BlendingMode = .behindWindow
 
@@ -29,11 +22,6 @@ struct VisualEffectBackground: NSViewRepresentable {
         view.blendingMode = blending
     }
 
-    /// Keeps the vibrancy view masked to a pill. Uses `maskImage` (a stretchable
-    /// capsule) rather than a `layer.cornerRadius`: the mask image scales *with*
-    /// the view every frame, so during a width animation the vibrancy never
-    /// flashes its raw rectangle (the corner-radius layer mask lagged a frame and
-    /// showed a dark rectangle mid-collapse).
     private final class CapsuleEffectView: NSVisualEffectView {
         private var maskedHeight: CGFloat = -1
 
@@ -45,28 +33,19 @@ struct VisualEffectBackground: NSViewRepresentable {
             maskImage = Self.capsuleMask(height: h)
         }
 
-        // AppKit calls this whenever the effective appearance changes, which
-        // happens on every window focus-in/out transition. Re-pinning here
-        // prevents the system from switching to the inactive material recipe.
         override func viewDidChangeEffectiveAppearance() {
             super.viewDidChangeEffectiveAppearance()
             pinActive()
         }
 
-        // Wire up window focus notifications once the view has a window. The
-        // FloatingPanel has canBecomeMain = false, so AppKit always considers it
-        // "inactive" — these observers catch the key-window transitions instead.
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             NotificationCenter.default.removeObserver(self)
-            // App-level: fires when another app comes to front / our app returns.
-            // This is the signal NSVisualEffectView actually reacts to internally.
             for name in [NSApplication.didResignActiveNotification,
                          NSApplication.didBecomeActiveNotification] {
                 NotificationCenter.default.addObserver(
                     self, selector: #selector(pinActive), name: name, object: nil)
             }
-            // Window-level backup for key transitions.
             if let w = window {
                 for name in [NSWindow.didResignKeyNotification,
                              NSWindow.didBecomeKeyNotification] {
@@ -82,9 +61,6 @@ struct VisualEffectBackground: NSViewRepresentable {
             keepBackdropLayerAlive()
         }
 
-        // Nudge the private CABackdropLayer into live-sampling mode after every
-        // focus transition. Without this, WindowServer flattens the layer tree
-        // ~1 s after the window becomes inactive, killing the real-time blur.
         private func keepBackdropLayerAlive() {
             guard let root = layer else { return }
             func findBackdrop(_ l: CALayer) -> CALayer? {
@@ -114,9 +90,8 @@ struct VisualEffectBackground: NSViewRepresentable {
     }
 }
 
-/// The capsule the whole control bar sits on. macOS 26+ uses real Liquid Glass
-/// (`glassEffect`). The window is set to .popUpMenu level to keep WindowServer
-/// treating it as an always-active surface (same tier as system popovers).
+// MARK: - Pill glass modifier
+
 struct PillGlass: ViewModifier {
     @ViewBuilder
     func body(content: Content) -> some View {
@@ -138,65 +113,77 @@ extension View {
 
 // MARK: - Frosted fallback (macOS < 26)
 
-/// Pre-Liquid-Glass capsule: native vibrancy + a top specular sheen, a glass-edge
-/// rim and layered elevation shadows. Kept for systems without `glassEffect`.
 private struct FrostedGlass: ViewModifier {
+    private enum FX {
+        static let whitewashOpacity: Double = 0.08
+        static let sheenTopOpacity: Double = 0.55
+        static let sheenMidOpacity: Double = 0.12
+        static let sheenMidStop: Double = 0.34
+        static let sheenEndStop: Double = 0.55
+        static let groundingStart: Double = 0.72
+        static let groundingOpacity: Double = 0.10
+        static let rimTopOpacity: Double = 0.95
+        static let rimMidOpacity: Double = 0.35
+        static let rimMidStop: Double = 0.30
+        static let rimFadeStop: Double = 0.60
+        static let rimBottomOpacity: Double = 0.10
+        static let rimLineWidth: CGFloat = 1.5
+        static let shadowAmbientOpacity: Double = 0.30
+        static let shadowAmbientRadius: CGFloat = 30
+        static let shadowAmbientY: CGFloat = 16
+        static let shadowContactOpacity: Double = 0.18
+        static let shadowContactRadius: CGFloat = 6
+        static let shadowContactY: CGFloat = 3
+    }
+
     func body(content: Content) -> some View {
         content
             .background(
                 ZStack {
                     VisualEffectBackground()
-                    // Lighter wash than before so the glass actually reads as
-                    // translucent (the wallpaper shows through) rather than a milky
-                    // white decal — but enough to keep dark glyphs legible.
-                    Color.white.opacity(0.08)
-                    // Top-down specular sheen — the light source from above.
+                    Color.white.opacity(FX.whitewashOpacity)
                     LinearGradient(
                         stops: [
-                            .init(color: .white.opacity(0.55), location: 0.0),
-                            .init(color: .white.opacity(0.12), location: 0.34),
-                            .init(color: .clear, location: 0.55),
+                            .init(color: .white.opacity(FX.sheenTopOpacity), location: 0.0),
+                            .init(color: .white.opacity(FX.sheenMidOpacity), location: FX.sheenMidStop),
+                            .init(color: .clear, location: FX.sheenEndStop),
                         ],
                         startPoint: .top, endPoint: .bottom
                     )
-                    // Grounding shade along the base for real glass thickness.
                     LinearGradient(
                         stops: [
-                            .init(color: .clear, location: 0.72),
-                            .init(color: .black.opacity(0.10), location: 1.0),
+                            .init(color: .clear, location: FX.groundingStart),
+                            .init(color: .black.opacity(FX.groundingOpacity), location: 1.0),
                         ],
                         startPoint: .top, endPoint: .bottom
                     )
                 }
                 .allowsHitTesting(false)
             )
-            // Crisp specular highlight raking the very top edge — the single line
-            // that most sells "glass catching light".
             .overlay(
                 Capsule(style: .continuous)
                     .strokeBorder(
                         LinearGradient(
                             stops: [
-                                .init(color: .white.opacity(0.95), location: 0.0),
-                                .init(color: .white.opacity(0.35), location: 0.30),
-                                .init(color: .white.opacity(0.05), location: 0.60),
-                                .init(color: .black.opacity(0.10), location: 1.0),
+                                .init(color: .white.opacity(FX.rimTopOpacity), location: 0.0),
+                                .init(color: .white.opacity(FX.rimMidOpacity), location: FX.rimMidStop),
+                                .init(color: .white.opacity(0.05), location: FX.rimFadeStop),
+                                .init(color: .black.opacity(FX.rimBottomOpacity), location: 1.0),
                             ],
                             startPoint: .top, endPoint: .bottom
                         ),
-                        lineWidth: 1.5)
+                        lineWidth: FX.rimLineWidth)
             )
             .clipShape(Capsule(style: .continuous))
-            // Layered elevation: a deep ambient float + a tight contact shadow,
-            // strong enough to lift the pill clearly off the wallpaper.
-            .shadow(color: .black.opacity(0.30), radius: 30, x: 0, y: 16)
-            .shadow(color: .black.opacity(0.18), radius: 6, x: 0, y: 3)
+            .shadow(color: .black.opacity(FX.shadowAmbientOpacity),
+                    radius: FX.shadowAmbientRadius, x: 0, y: FX.shadowAmbientY)
+            .shadow(color: .black.opacity(FX.shadowContactOpacity),
+                    radius: FX.shadowContactRadius, x: 0, y: FX.shadowContactY)
     }
 }
 
 // MARK: - Vertical divider
 
-/// Thin vertical separator between pill sections (`.vd`).
 struct PillDivider: View {
     var body: some View {
         RoundedRectangle(cornerRadius: 0.5)
