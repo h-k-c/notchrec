@@ -1,6 +1,15 @@
 import Foundation
 import RecorderEngine
 
+/// How the camera overlay is rendered on screen during recording.
+enum CameraStyle: String, Equatable {
+    /// Circular floating bubble (Loom-style).
+    case bubble
+    /// Person cut out from the camera background via Vision segmentation,
+    /// shown with no frame — like macOS Presenter Overlay's large mode.
+    case cutout
+}
+
 /// Low-frequency recording preferences, persisted in `UserDefaults`. The
 /// control panel reads these when assembling a `RecordingConfig`; the settings
 /// window edits them.
@@ -14,6 +23,7 @@ struct RecorderSettings: Equatable {
     var bubbleCorner: BubbleLayout.Corner
     var bubbleDiameterRatio: Double
     var bubbleMarginRatio: Double
+    var cameraStyle: CameraStyle
     /// Show a 3-2-1 countdown before recording starts.
     var countdownEnabled: Bool
     /// Also export a standalone .m4a audio file alongside the video.
@@ -51,6 +61,7 @@ struct RecorderSettings: Equatable {
         bubbleCorner: .bottomRight,
         bubbleDiameterRatio: 0.18,
         bubbleMarginRatio: 0.03,
+        cameraStyle: .bubble,
         countdownEnabled: true,
         exportAudioFile: false
     )
@@ -66,6 +77,7 @@ struct RecorderSettings: Equatable {
         static let bubbleCorner = "bubbleCorner"
         static let bubbleDiameterRatio = "bubbleDiameterRatio"
         static let bubbleMarginRatio = "bubbleMarginRatio"
+        static let cameraStyle = "cameraStyle"
         static let countdownEnabled = "countdownEnabled"
         static let exportAudioFile = "exportAudioFile"
     }
@@ -98,6 +110,10 @@ struct RecorderSettings: Equatable {
         if defaults.object(forKey: Key.bubbleMarginRatio) != nil {
             settings.bubbleMarginRatio = defaults.double(forKey: Key.bubbleMarginRatio)
         }
+        if let raw = defaults.string(forKey: Key.cameraStyle),
+           let style = CameraStyle(rawValue: raw) {
+            settings.cameraStyle = style
+        }
         if defaults.object(forKey: Key.countdownEnabled) != nil {
             settings.countdownEnabled = defaults.bool(forKey: Key.countdownEnabled)
         }
@@ -116,6 +132,7 @@ struct RecorderSettings: Equatable {
         defaults.set(bubbleCorner.rawValue, forKey: Key.bubbleCorner)
         defaults.set(bubbleDiameterRatio, forKey: Key.bubbleDiameterRatio)
         defaults.set(bubbleMarginRatio, forKey: Key.bubbleMarginRatio)
+        defaults.set(cameraStyle.rawValue, forKey: Key.cameraStyle)
         defaults.set(countdownEnabled, forKey: Key.countdownEnabled)
         defaults.set(exportAudioFile, forKey: Key.exportAudioFile)
     }

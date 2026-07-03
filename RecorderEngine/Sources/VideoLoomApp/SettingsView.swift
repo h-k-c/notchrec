@@ -122,6 +122,11 @@ struct SettingsView: View {
     private var bubbleCard: some View {
         SettingsCard(title: "摄像头浮窗", color: Theme.audio) {
             VStack(alignment: .leading, spacing: 8) {
+                settingRow("样式") {
+                    GlassSegmented(
+                        options: [("圆形气泡", CameraStyle.bubble), ("人像抠图", .cutout)],
+                        selection: $model.settings.cameraStyle, accent: Theme.audio)
+                }
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
                         Text("大小").font(.system(size: 13, weight: .medium))

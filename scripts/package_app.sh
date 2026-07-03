@@ -20,12 +20,15 @@ CONFIG="${1:-release}"
 export DEVELOPER_DIR=/Applications/Xcode-beta.app/Contents/Developer
 
 echo "▶︎ Building VideoLoomApp + VideoLoomPlugin ($CONFIG)…"
-( cd "$PKG_DIR" && swift build -c "$CONFIG" --product VideoLoomApp --product VideoLoomPlugin )
-# swift build may place products under .build/<triple>/<config>/ or .build/<config>/
-BIN="$PKG_DIR/.build/$CONFIG/VideoLoomApp"
-[ -x "$BIN" ] || BIN="$PKG_DIR/.build/arm64-apple-macosx/$CONFIG/VideoLoomApp"
-PLUGIN_BIN="$PKG_DIR/.build/$CONFIG/VideoLoomPlugin"
-[ -x "$PLUGIN_BIN" ] || PLUGIN_BIN="$PKG_DIR/.build/arm64-apple-macosx/$CONFIG/VideoLoomPlugin"
+# NOTE: repeated --product flags do NOT accumulate — the last one wins and the
+# app silently never rebuilds. Build each product explicitly, and resolve the
+# bin dir from SwiftPM instead of guessing (a stale .build/<config>/ copy once
+# shipped a weeks-old binary).
+( cd "$PKG_DIR" && swift build -c "$CONFIG" --product VideoLoomApp )
+( cd "$PKG_DIR" && swift build -c "$CONFIG" --product VideoLoomPlugin )
+BIN_DIR="$(cd "$PKG_DIR" && swift build -c "$CONFIG" --show-bin-path)"
+BIN="$BIN_DIR/VideoLoomApp"
+PLUGIN_BIN="$BIN_DIR/VideoLoomPlugin"
 [ -x "$BIN" ] || { echo "ERROR: VideoLoomApp binary not found"; exit 1; }
 [ -x "$PLUGIN_BIN" ] || { echo "ERROR: VideoLoomPlugin binary not found"; exit 1; }
 

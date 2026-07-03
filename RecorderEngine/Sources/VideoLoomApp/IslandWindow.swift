@@ -132,31 +132,22 @@ final class IslandWindow: NSObject, NSWindowDelegate {
         guard size.width > 1, size.height > 1 else { return }
         guard didPosition else { panel.setContentSize(size); return }
         anchor = NSPoint(x: panel.frame.midX, y: panel.frame.minY)
-        let shrinking = size.width < panel.frame.width - 0.5
-        applyAnchor(size: size,
-                    timing: shrinking ? .easeIn : .easeOut,
-                    duration: shrinking ? 0.5 : 0.34)
+        applyAnchor(size: size)
     }
 
-    private func applyAnchor(size: CGSize,
-                             timing: CAMediaTimingFunctionName? = nil,
-                             duration: TimeInterval = 0.42) {
+    /// The panel never animates its frame. SwiftUI owns all motion: it
+    /// animates the content and reports the interpolated size every frame
+    /// (via the GeometryReader in `PillHost`), and the panel mirrors each
+    /// report synchronously. With a single animation system, collapse and
+    /// expand are exact mirrors and the glass always hugs the content —
+    /// an AppKit-side animation here would just chase a moving target and
+    /// smear every transition.
+    private func applyAnchor(size: CGSize) {
         var origin = NSPoint(x: anchor.x - size.width / 2, y: anchor.y)
         clamp(&origin, size: size)
-        let frame = NSRect(origin: origin, size: size)
         isApplyingAnchor = true
-        if let timing {
-            NSAnimationContext.runAnimationGroup { ctx in
-                ctx.duration = duration
-                ctx.timingFunction = CAMediaTimingFunction(name: timing)
-                panel.animator().setFrame(frame, display: true)
-            } completionHandler: { [weak self] in
-                MainActor.assumeIsolated { self?.isApplyingAnchor = false }
-            }
-        } else {
-            panel.setFrame(frame, display: true, animate: false)
-            isApplyingAnchor = false
-        }
+        panel.setFrame(NSRect(origin: origin, size: size), display: true, animate: false)
+        isApplyingAnchor = false
     }
 
     private func clamp(_ origin: inout NSPoint, size: CGSize) {

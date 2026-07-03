@@ -24,8 +24,30 @@ final class RecorderViewModel: ObservableObject {
     @Published private(set) var microphones: [DeviceInfo] = []
 
     @Published var sourceSelection = SourceSelection() { didSet { if sourceSelection.kind != oldValue.kind { syncRegionIndicator() } } }
-    @Published var deviceConfig = DeviceConfig()
-    @Published var settings = RecorderSettings.load()
+    @Published var deviceConfig = DeviceConfig() {
+        didSet {
+            // Central sync point: the pill's menus mutate deviceConfig directly
+            // (not via toggleCamera/selectCamera), so the overlay must react to
+            // the config itself or those paths silently do nothing.
+            if deviceConfig.cameraEnabled != oldValue.cameraEnabled
+                || deviceConfig.cameraID != oldValue.cameraID {
+                syncCameraOverlay()
+            }
+        }
+    }
+    @Published var settings = RecorderSettings.load() {
+        didSet {
+            guard settings != oldValue else { return }
+            // Persist here, not just in the settings window's onChange —
+            // settings are also mutated from the pill's menus.
+            settings.save()
+            // Live-apply overlay appearance changes.
+            if settings.cameraStyle != oldValue.cameraStyle
+                || settings.bubbleDiameterRatio != oldValue.bubbleDiameterRatio {
+                syncCameraOverlay()
+            }
+        }
+    }
 
     @Published private(set) var annotating = false
     @Published private(set) var paused = false
@@ -142,7 +164,9 @@ final class RecorderViewModel: ObservableObject {
     func isMicOn(_ id: String) -> Bool { deviceConfig.micEnabled && deviceConfig.micID == id }
 
     func selectCamera(_ id: String) {
-        if isCameraOn(id) { deviceConfig.cameraEnabled = false } else { deviceConfig.cameraID = id; deviceConfig.cameraEnabled = true }
+        var config = deviceConfig
+        if isCameraOn(id) { config.cameraEnabled = false } else { config.cameraID = id; config.cameraEnabled = true }
+        deviceConfig = config
     }
 
     func selectMic(_ id: String) {
@@ -150,15 +174,10 @@ final class RecorderViewModel: ObservableObject {
     }
 
     func toggleCamera() {
-        deviceConfig.cameraEnabled.toggle()
-        if deviceConfig.cameraEnabled, deviceConfig.cameraID == nil { deviceConfig.cameraID = cameras.first?.id }
-        guard state == .recording else { return }
-        if deviceConfig.cameraEnabled {
-            let diameter = cameraBubbleDiameter()
-            cameraPreview.show(deviceID: deviceConfig.cameraID, corner: settings.bubbleCorner, diameter: diameter)
-        } else {
-            cameraPreview.hide()
-        }
+        var config = deviceConfig
+        config.cameraEnabled.toggle()
+        if config.cameraEnabled, config.cameraID == nil { config.cameraID = cameras.first?.id }
+        deviceConfig = config
     }
 
     func toggleMic() {
@@ -234,8 +253,7 @@ final class RecorderViewModel: ObservableObject {
         permissionMissing = nil; justFinished = false; diskWarningBytes = nil; paused = false
 
         if deviceConfig.cameraEnabled {
-            cameraPreview.show(deviceID: deviceConfig.cameraID, corner: settings.bubbleCorner,
-                               diameter: cameraBubbleDiameter())
+            syncCameraOverlay(forceShow: true)
         }
         let config = RecordingConfig(
             source: source, fps: settings.fps, codec: settings.codec, quality: settings.quality,
@@ -280,6 +298,17 @@ final class RecorderViewModel: ObservableObject {
     private func cameraBubbleDiameter() -> Double {
         let minEdge = NSScreen.main?.frame.height ?? 900
         return max(120, min(360, minEdge * settings.bubbleDiameterRatio))
+    }
+
+    /// Rebuilds the camera overlay to match the current config. The overlay
+    /// only exists while recording — toggling the camera when idle just arms
+    /// it for the next recording. `forceShow` covers `start()`, which runs
+    /// before the engine has flipped the state to `.recording`.
+    private func syncCameraOverlay(forceShow: Bool = false) {
+        cameraPreview.hide()
+        guard deviceConfig.cameraEnabled, forceShow || isRecording else { return }
+        cameraPreview.show(deviceID: deviceConfig.cameraID, style: settings.cameraStyle,
+                           corner: settings.bubbleCorner, diameter: cameraBubbleDiameter())
     }
 
     private func endOverlays() {

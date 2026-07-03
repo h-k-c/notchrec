@@ -2,10 +2,11 @@ import AppKit
 import RecorderEngine
 import SwiftUI
 
-struct RowWidthKey: PreferenceKey {
-    static let defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = max(value, nextValue())
+/// Natural widths of the pill's side groups, keyed by group name.
+private struct SideWidthsKey: PreferenceKey {
+    static let defaultValue: [String: CGFloat] = [:]
+    static func reduce(value: inout [String: CGFloat], nextValue: () -> [String: CGFloat]) {
+        value.merge(nextValue()) { max($0, $1) }
     }
 }
 
@@ -14,54 +15,72 @@ struct RowWidthKey: PreferenceKey {
 struct SetupBar: View {
     @ObservedObject var model: RecorderViewModel
     @Binding var collapsed: Bool
-    @State private var recordPressed = false
-    @State private var expandedWidth: CGFloat = 520
+    @State private var sideWidth: CGFloat = 0
 
     private enum Layout {
         static let collapsedWidth: CGFloat = 46
         static let pillHeight: CGFloat = 46
-        static let collapseButtonWidth: CGFloat = 28
+        static let collapseButtonWidth: CGFloat = 20
         static let collapseButtonHeight: CGFloat = 34
     }
 
-    private var collapsedScale: CGFloat { Layout.collapsedWidth / max(expandedWidth, 1) }
-
+    /// Collapse/expand switches instantly — no transition. Animating this
+    /// requires the AppKit window frame and the SwiftUI content to move in
+    /// lockstep, and the resize feedback loop between them (window resize →
+    /// hosting-view relayout → new size report → window resize) made every
+    /// attempt smear. A clean cut beats a messy morph. The record button sits
+    /// at the pill's geometric center, which is also the window's resize
+    /// anchor, so the orb appears exactly where the button was.
     var body: some View {
         ZStack {
-            expandedRow
-                .fixedSize()
-                .background(GeometryReader { g in
-                    Color.clear.preference(key: RowWidthKey.self, value: g.size.width)
-                })
-                .scaleEffect(collapsed ? collapsedScale : 1, anchor: .center)
-                .opacity(collapsed ? 0 : 1)
-                .allowsHitTesting(!collapsed)
-            expandOrb
-                .opacity(collapsed ? 1 : 0)
-                .allowsHitTesting(collapsed)
+            if collapsed {
+                expandOrb
+            } else {
+                expandedRow.fixedSize()
+            }
         }
-        .frame(width: collapsed ? Layout.collapsedWidth : expandedWidth, height: Layout.pillHeight)
-        .animation(Theme.morph, value: collapsed)
-        .onPreferenceChange(RowWidthKey.self) { w in if w > 1 { expandedWidth = w } }
+        .frame(height: Layout.pillHeight)
         .pillGlass()
     }
 
+    /// Sources on the left, record button in the middle, devices and utilities
+    /// on the right. Both sides are padded to the same width (the wider one),
+    /// so the record button sits at the exact geometric center.
     private var expandedRow: some View {
         HStack(spacing: 3) {
-            collapseButton
+            sideGroup("left", alignment: .leading) {
+                screenMenu
+                regionMenu
+                WindowAppMenu(model: model)
+            }
             PillDivider()
-            screenMenu
-            regionMenu
-            WindowAppMenu(model: model)
-            PillDivider()
-            cameraMenu
-            micMenu
-            audioMenu
-            PillDivider()
-            gearMenu
             RecordButton(model: model)
+            PillDivider()
+            sideGroup("right", alignment: .trailing) {
+                cameraMenu
+                soundMenu
+                gearMenu
+                collapseButton
+            }
         }
         .padding(.horizontal, 12)
+        .onPreferenceChange(SideWidthsKey.self) { widths in
+            sideWidth = widths.values.max() ?? 0
+        }
+    }
+
+    /// Measures the group's natural width and stretches it to `sideWidth`,
+    /// keeping icons hugged to the pill's outer edge.
+    private func sideGroup<C: View>(
+        _ name: String,
+        alignment: Alignment,
+        @ViewBuilder _ content: () -> C
+    ) -> some View {
+        HStack(spacing: 3) { content() }
+            .background(GeometryReader { g in
+                Color.clear.preference(key: SideWidthsKey.self, value: [name: g.size.width])
+            })
+            .frame(minWidth: sideWidth > 0 ? sideWidth : nil, alignment: alignment)
     }
 
     private var expandOrb: some View {
@@ -74,7 +93,7 @@ struct SetupBar: View {
     private var collapseButton: some View {
         Button { collapsed = true } label: {
             Image(systemName: "arrow.down.right.and.arrow.up.left")
-                .font(.system(size: 13, weight: .semibold))
+                .font(.system(size: 11, weight: .semibold))
                 .frame(width: Layout.collapseButtonWidth, height: Layout.collapseButtonHeight)
                 .foregroundStyle(Theme.inkDim)
                 .contentShape(Rectangle())
@@ -138,41 +157,43 @@ struct SetupBar: View {
                                    on: model.deviceConfig.cameraEnabled && model.deviceConfig.cameraID == c.id,
                                    glyph: deviceGlyph(c.name, fallback: "camera.fill")) }
             }
+            Divider()
+            Button { model.settings.cameraStyle = .bubble } label: {
+                iconRow("圆形气泡", on: model.settings.cameraStyle == .bubble, glyph: "circle.dashed")
+            }
+            Button { model.settings.cameraStyle = .cutout } label: {
+                iconRow("人像抠图", on: model.settings.cameraStyle == .cutout, glyph: "person.and.background.dotted")
+            }
         }
         .help("摄像头：\(model.deviceConfig.cameraEnabled ? (selectedCameraName ?? "默认") : "关闭")")
     }
 
-    private var micMenu: some View {
-        IconMenu(disabled: model.microphones.isEmpty) {
-            SourceIcon(systemName: model.deviceConfig.micEnabled ? "mic.fill" : "mic.slash.fill",
-                       detailGlyph: model.deviceConfig.micEnabled ? deviceGlyph(selectedMicName, fallback: "mic.fill") : nil,
+    /// Microphone picker and system-audio toggle in a single slot — both are
+    /// "sound in the recording", and separate icons made the pill too long.
+    private var soundMenu: some View {
+        let micOn = model.deviceConfig.micEnabled
+        let sysOn = model.deviceConfig.systemAudioEnabled
+        return IconMenu(disabled: model.microphones.isEmpty) {
+            SourceIcon(systemName: micOn ? "mic.fill" : (sysOn ? "speaker.wave.2.fill" : "mic.slash.fill"),
+                       detailGlyph: micOn && sysOn ? "waveform" : nil,
                        accent: Theme.green,
-                       isActive: model.deviceConfig.micEnabled)
+                       isActive: micOn || sysOn)
         } menu: {
-            Button { model.deviceConfig.micEnabled = false } label: { iconRow("关闭麦克风", on: !model.deviceConfig.micEnabled, glyph: "mic.slash.fill") }
+            Button { model.deviceConfig.micEnabled = false } label: { iconRow("关闭麦克风", on: !micOn, glyph: "mic.slash.fill") }
             ForEach(model.microphones) { m in
                 Button {
                     model.deviceConfig.micID = m.id
                     model.deviceConfig.micEnabled = true
                 } label: { iconRow(m.name,
-                                   on: model.deviceConfig.micEnabled && model.deviceConfig.micID == m.id,
+                                   on: micOn && model.deviceConfig.micID == m.id,
                                    glyph: deviceGlyph(m.name, fallback: "mic.fill")) }
             }
+            Divider()
+            Button { model.deviceConfig.systemAudioEnabled.toggle() } label: {
+                iconRow("系统音频", on: sysOn, glyph: sysOn ? "speaker.wave.2.fill" : "speaker.slash.fill")
+            }
         }
-        .help("麦克风：\(model.deviceConfig.micEnabled ? (selectedMicName ?? "默认") : "关闭")")
-    }
-
-    private var audioMenu: some View {
-        IconMenu(disabled: false) {
-            SourceIcon(systemName: model.deviceConfig.systemAudioEnabled ? "speaker.wave.2.fill" : "speaker.slash.fill",
-                       detailGlyph: model.deviceConfig.systemAudioEnabled ? "waveform" : nil,
-                       accent: Theme.orange,
-                       isActive: model.deviceConfig.systemAudioEnabled)
-        } menu: {
-            Button { model.deviceConfig.systemAudioEnabled = true } label: { iconRow("系统音频", on: model.deviceConfig.systemAudioEnabled, glyph: "speaker.wave.2.fill") }
-            Button { model.deviceConfig.systemAudioEnabled = false } label: { iconRow("关闭音频", on: !model.deviceConfig.systemAudioEnabled, glyph: "speaker.slash.fill") }
-        }
-        .help("音频：\(model.deviceConfig.systemAudioEnabled ? "系统音频" : "关闭")")
+        .help("声音：麦克风\(micOn ? "开" : "关") · 系统音频\(sysOn ? "开" : "关")")
     }
 
     private var gearMenu: some View {
