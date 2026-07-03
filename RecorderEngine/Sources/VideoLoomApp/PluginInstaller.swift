@@ -2,6 +2,10 @@ import Foundation
 
 struct PluginInstaller {
     static func install() {
+        DispatchQueue.global(qos: .utility).async { performInstall() }
+    }
+
+    private static func performInstall() {
         let pluginsDir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Auralink/Plugins")
         try? FileManager.default.createDirectory(at: pluginsDir, withIntermediateDirectories: true)
@@ -39,24 +43,51 @@ struct PluginInstaller {
 
         if isUpToDate(src: execSrc, dstDir: bundleDir) { return }
 
-        try? FileManager.default.removeItem(at: execDst)
-        try? FileManager.default.copyItem(at: execSrc, to: execDst)
-        try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: execDst.path)
+        // Stage → sign → atomic rename: the island can launch the executable as
+        // soon as FSEvents fires, so it must never observe an unsigned or
+        // half-copied binary (macOS kills processes whose binary is rewritten).
+        let execTmp = bundleDir.appendingPathComponent(".VideoLoomPlugin.staging")
+        try? FileManager.default.removeItem(at: execTmp)
+        do {
+            try FileManager.default.copyItem(at: execSrc, to: execTmp)
+        } catch { return }
+        try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: execTmp.path)
 
-        writeStamp(src: execSrc, dstDir: bundleDir)
-
-        DispatchQueue.global(qos: .utility).async {
-            let proc = Process()
-            proc.executableURL = URL(fileURLWithPath: "/usr/bin/codesign")
+        // The packaged plugin binary already carries the developer-account
+        // signature; re-signing here would downgrade it to ad-hoc (no env var
+        // when launched from Finder). Only sign copies that fail verification,
+        // e.g. raw `swift build` output during development.
+        if runCodesign(["--verify", execTmp.path]) != 0 {
             let identity = ProcessInfo.processInfo.environment["VIDEOLOOM_SIGN_IDENTITY"] ?? "-"
-            proc.arguments = [
+            let status = runCodesign([
                 "--force", "--options", "runtime",
                 "--sign", identity,
-                "--timestamp=none", execDst.path
-            ]
-            try? proc.run()
-            proc.waitUntilExit()
+                "--timestamp=none", execTmp.path
+            ])
+            guard status == 0 else {
+                try? FileManager.default.removeItem(at: execTmp)
+                return
+            }
         }
+
+        guard rename(execTmp.path, execDst.path) == 0 else {
+            try? FileManager.default.removeItem(at: execTmp)
+            return
+        }
+        writeStamp(src: execSrc, dstDir: bundleDir)
+    }
+
+    /// Runs /usr/bin/codesign with the given arguments; returns the exit
+    /// status, or -1 if the process couldn't be launched.
+    private static func runCodesign(_ arguments: [String]) -> Int32 {
+        let proc = Process()
+        proc.executableURL = URL(fileURLWithPath: "/usr/bin/codesign")
+        proc.arguments = arguments
+        do {
+            try proc.run()
+            proc.waitUntilExit()
+        } catch { return -1 }
+        return proc.terminationStatus
     }
 
     private static func isUpToDate(src: URL, dstDir: URL) -> Bool {

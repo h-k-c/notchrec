@@ -10,7 +10,11 @@ APP="$DIST_DIR/VideoLoom.app"
 BUNDLE_ID="com.auralink.recorder"
 # Set VIDEOLOOM_SIGN_IDENTITY to your Apple Developer certificate fingerprint,
 # or leave unset / use "-" for ad-hoc signing (loses TCC permission stability).
-IDENTITY="${VIDEOLOOM_SIGN_IDENTITY:--}"
+# Default to the developer-account cert in the keychain (Developer ID first,
+# then Apple Development); only fall back to ad-hoc when neither exists.
+DEFAULT_IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null | awk '/Developer ID Application/ {print $2; exit}')"
+[ -n "$DEFAULT_IDENTITY" ] || DEFAULT_IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null | awk '/Apple Development/ {print $2; exit}')"
+IDENTITY="${VIDEOLOOM_SIGN_IDENTITY:-${DEFAULT_IDENTITY:--}}"
 CONFIG="${1:-release}"
 
 export DEVELOPER_DIR=/Applications/Xcode-beta.app/Contents/Developer
@@ -25,7 +29,7 @@ PLUGIN_BIN="$PKG_DIR/.build/$CONFIG/VideoLoomPlugin"
 [ -x "$BIN" ] || { echo "ERROR: VideoLoomApp binary not found"; exit 1; }
 [ -x "$PLUGIN_BIN" ] || { echo "ERROR: VideoLoomPlugin binary not found"; exit 1; }
 
-echo "▶︎ Assembling $APP…"
+echo "▶︎ Assembling ${APP}…"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/VideoLoom"
