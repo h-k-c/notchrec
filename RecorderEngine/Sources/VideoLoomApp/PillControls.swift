@@ -26,8 +26,9 @@ struct SourceIcon: View {
     private var hasDetail: Bool { appIcon != nil || detailGlyph != nil }
 
     /// Glyph colour across rest / hover / active.
+    /// Stitch: active = white glyph on solid accent circle (not accent-tinted glyph).
     private var glyphColor: Color {
-        if isActive { return accent }
+        if isActive { return .white }
         if hovering { return restAccent ? accent : Theme.ink }
         return restAccent ? accent : Theme.inkDim
     }
@@ -66,15 +67,17 @@ struct SourceIcon: View {
         }
         .padding(.horizontal, hasDetail ? 7 : 0)
         .frame(minWidth: 34, maxHeight: .infinity)
+        // Stitch: active = solid accent fill (full opacity), no border stroke.
+        // Inactive/hover keeps the subtle fill/border behaviour unchanged.
         .background(
             Capsule(style: .continuous)
-                .fill(isActive ? accent.opacity(0.26)
+                .fill(isActive ? accent
                       : (hovering ? (restAccent ? accent.opacity(0.14) : Theme.hover) : .clear))
                 .padding(.vertical, 4)
         )
         .overlay(
             Capsule(style: .continuous)
-                .strokeBorder(isActive ? accent.opacity(0.55) : .clear, lineWidth: 1)
+                .strokeBorder(Color.clear, lineWidth: 1)
                 .padding(.vertical, 4)
         )
         .contentShape(Rectangle())

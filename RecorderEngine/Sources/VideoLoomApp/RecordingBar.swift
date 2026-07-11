@@ -13,7 +13,7 @@ struct RecordingBar: View {
     private var liveColor: Color { paused ? Theme.orange : Theme.red }
 
     var body: some View {
-        HStack(spacing: 2) {
+        HStack(spacing: 4) {   // Stitch: gap-element-gap = 4px
             SourceIcon(systemName: sourceGlyph, appIcon: sourceIcon, accent: Theme.blue, isActive: true)
             PillDivider()
             recIndicator
@@ -27,8 +27,10 @@ struct RecordingBar: View {
             }
             controls
         }
-        .padding(.horizontal, 12)
-        .frame(height: 46)
+        .padding(.horizontal, 8)   // Stitch: container-padding = 8px
+        .frame(height: 48)          // Stitch: control-bar-height = 48px
+        // Stitch: glass-pill + bg-white/80 (recording bar is more opaque than setup bar)
+        .background(Capsule(style: .continuous).fill(Color.white.opacity(0.10)))
         .pillGlass()
         .overlay(
             Capsule(style: .continuous)
@@ -95,14 +97,17 @@ struct RecordingBar: View {
     // MARK: - Controls
 
     private var controls: some View {
-        HStack(spacing: 1) {
+        HStack(spacing: 4) {   // Stitch: gap-unit = 4px
             CircleControl(systemName: paused ? "play.fill" : "pause.fill") { model.togglePause() }
             CircleControl(systemName: model.deviceConfig.micEnabled ? "mic.fill" : "mic.slash.fill") { model.toggleMic() }
             if !minimized {
+                // Stitch: screenshot → Material "screenshot" icon ≈ iphone outline
                 ScreenshotButton(thumbnail: model.shotThumbnail) { model.screenshot() }
-                CircleControl(systemName: "pencil.tip", active: model.annotating) { model.toggleAnnotate() }
+                // Stitch: edit → pencil
+                CircleControl(systemName: "pencil", active: model.annotating) { model.toggleAnnotate() }
             }
-            CircleControl(systemName: minimized ? "arrow.up.left.and.arrow.down.right" : "minus") {
+            // Stitch: close_fullscreen → arrow.down.right.and.arrow.up.left (expanded state)
+            CircleControl(systemName: minimized ? "arrow.up.left.and.arrow.down.right" : "arrow.down.right.and.arrow.up.left") {
                 minimized.toggle()
             }
             CircleControl(systemName: "stop.fill", stop: true) { model.toggleRecording() }
@@ -126,7 +131,8 @@ private struct ScreenshotButton: View {
     }
 
     var body: some View {
-        CircleControl(systemName: "camera.fill", action: action)
+        // Stitch: Material "screenshot" icon (device frame) ≈ SF Symbol iphone
+        CircleControl(systemName: "iphone", action: action)
             .overlay {
                 if let thumbnail {
                     Image(nsImage: thumbnail)
@@ -169,9 +175,10 @@ struct FinishedBar: View {
         .padding(.horizontal, 16)
         .frame(height: 48)
         .pillGlass()
+        // Stitch: border-[#bbf7d0] = light green border
         .overlay(
             Capsule(style: .continuous)
-                .strokeBorder(Theme.green.opacity(0.38), lineWidth: 1)
+                .strokeBorder(Color(red: 0.733, green: 0.969, blue: 0.816), lineWidth: 1) // #bbf7d0
         )
     }
 }

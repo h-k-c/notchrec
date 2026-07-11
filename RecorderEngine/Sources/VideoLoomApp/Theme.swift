@@ -6,9 +6,10 @@ import SwiftUI
 enum Theme {
     // Palette — deepened/saturated so coloured glyphs stay rich and legible on the
     // fully-transparent glass (was a paler iOS-system set).
-    static let blue     = Color(red: 0.145, green: 0.388, blue: 0.922) // #2563EB
-    static let blueLt   = Color(red: 0.231, green: 0.510, blue: 0.965) // #3B82F6
-    static let red      = Color(red: 0.898, green: 0.149, blue: 0.137) // #E52623
+    // Stitch token: primary=#0058BC, error=#BA1A1A
+    static let blue     = Color(red: 0.000, green: 0.345, blue: 0.737) // #0058BC (primary)
+    static let blueLt   = Color(red: 0.231, green: 0.510, blue: 0.965) // #3B82F6 (record btn gradient top)
+    static let red      = Color(red: 0.729, green: 0.102, blue: 0.102) // #BA1A1A (error)
     static let orange   = Color(red: 0.918, green: 0.529, blue: 0.000) // #EA8700
     static let green    = Color(red: 0.122, green: 0.639, blue: 0.271) // #1FA345
     static let purple   = Color(red: 0.576, green: 0.200, blue: 0.831) // #9333D4

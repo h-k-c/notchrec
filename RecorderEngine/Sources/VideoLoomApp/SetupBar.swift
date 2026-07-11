@@ -18,8 +18,8 @@ struct SetupBar: View {
     @State private var sideWidth: CGFloat = 0
 
     private enum Layout {
-        static let collapsedWidth: CGFloat = 46
-        static let pillHeight: CGFloat = 46
+        static let collapsedWidth: CGFloat = 48   // Stitch: h-12 w-12 = 48pt orb
+        static let pillHeight: CGFloat = 48        // Stitch: control-bar-height = 48px
         static let collapseButtonWidth: CGFloat = 20
         static let collapseButtonHeight: CGFloat = 34
     }
@@ -47,7 +47,7 @@ struct SetupBar: View {
     /// on the right. Both sides are padded to the same width (the wider one),
     /// so the record button sits at the exact geometric center.
     private var expandedRow: some View {
-        HStack(spacing: 3) {
+        HStack(spacing: 4) {   // Stitch: gap-element-gap = 4px between groups
             sideGroup("left", alignment: .leading) {
                 screenMenu
                 regionMenu
@@ -63,7 +63,7 @@ struct SetupBar: View {
                 collapseButton
             }
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, 8)   // Stitch: container-padding = 8px
         .onPreferenceChange(SideWidthsKey.self) { widths in
             sideWidth = widths.values.max() ?? 0
         }
@@ -76,7 +76,7 @@ struct SetupBar: View {
         alignment: Alignment,
         @ViewBuilder _ content: () -> C
     ) -> some View {
-        HStack(spacing: 3) { content() }
+        HStack(spacing: 4) { content() }   // Stitch: gap-unit = 4px within groups
             .background(GeometryReader { g in
                 Color.clear.preference(key: SideWidthsKey.self, value: [name: g.size.width])
             })
@@ -92,8 +92,9 @@ struct SetupBar: View {
 
     private var collapseButton: some View {
         Button { collapsed = true } label: {
-            Image(systemName: "arrow.down.right.and.arrow.up.left")
-                .font(.system(size: 11, weight: .semibold))
+            // Stitch: keyboard_arrow_left → chevron.left
+            Image(systemName: "chevron.left")
+                .font(.system(size: 13, weight: .semibold))
                 .frame(width: Layout.collapseButtonWidth, height: Layout.collapseButtonHeight)
                 .foregroundStyle(Theme.inkDim)
                 .contentShape(Rectangle())
@@ -350,18 +351,16 @@ private struct WindowAppMenu: View {
     }
 }
 
-// MARK: - Record button (extracted)
+// MARK: - Record button (Stitch design: 96×40 pill, gradient circle + red dot + red border)
 
 private struct RecordButton: View {
     @ObservedObject var model: RecorderViewModel
     @State private var pressed = false
+    @State private var circleScale: CGFloat = 1.0
 
-    private enum Layout {
-        static let diameter: CGFloat = 38
-        static let iconSize: CGFloat = 15
-        static let hPadding: CGFloat = 4
-        static let pressedScale: CGFloat = 0.85
-    }
+    // Stitch HTML: linearGradient #3b82f6→#2563eb (record-btn-specific, not primary token)
+    private static let gradTop = Color(red: 0.231, green: 0.510, blue: 0.965) // #3B82F6
+    private static let gradBot = Color(red: 0.145, green: 0.388, blue: 0.922) // #2563EB
 
     private var isBusy: Bool {
         if case .preparing = model.state { return true }
@@ -375,24 +374,46 @@ private struct RecordButton: View {
             model.toggleRecording()
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { pressed = false }
         } label: {
-            Circle()
-                .fill(LinearGradient(colors: [Theme.blueLt, Theme.blue],
-                                     startPoint: .top, endPoint: .bottom))
-                .frame(width: Layout.diameter, height: Layout.diameter)
-                .overlay(Circle().strokeBorder(Color.white.opacity(0.30), lineWidth: 1))
-                .overlay(
+            HStack(spacing: 8) {
+                // Left: animated breathing blue gradient circle (SVG ANIMATION_4 in Stitch)
+                ZStack {
+                    Circle()
+                        .fill(LinearGradient(
+                            colors: [Self.gradTop, Self.gradBot],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ))
+                    Circle().strokeBorder(.white.opacity(0.25), lineWidth: 1)
                     Image(systemName: "video.fill")
-                        .font(.system(size: Layout.iconSize, weight: .bold))
+                        .font(.system(size: 13, weight: .bold))
                         .foregroundStyle(.white)
-                )
-                .contentShape(Circle())
+                }
+                .frame(width: 30, height: 30)
+                .scaleEffect(circleScale)
+
+                // Right: fiber_manual_record (text-[24px] text-error) → red filled circle
+                Circle()
+                    .fill(Theme.red)
+                    .frame(width: 13, height: 13)
+            }
+            .frame(width: 96, height: 40)
+            .overlay(
+                // border-2 border-error opacity-50 (absolute inset)
+                Capsule(style: .continuous)
+                    .strokeBorder(Theme.red.opacity(0.50), lineWidth: 2)
+            )
+            .contentShape(Capsule(style: .continuous))
         }
         .buttonStyle(.plain)
-        .padding(.horizontal, Layout.hPadding)
-        .scaleEffect(pressed ? Layout.pressedScale : 1)
+        .scaleEffect(pressed ? 0.92 : 1)
         .animation(Theme.spring, value: pressed)
         .disabled(isBusy)
         .opacity(isBusy ? 0.5 : 1)
+        .onAppear {
+            withAnimation(.easeInOut(duration: 2.0).repeatForever(autoreverses: true)) {
+                circleScale = 1.05
+            }
+        }
         .help("开始录制")
     }
 }
