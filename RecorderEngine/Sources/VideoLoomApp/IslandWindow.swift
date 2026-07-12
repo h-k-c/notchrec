@@ -20,12 +20,13 @@ final class IslandWindow: NSObject, NSWindowDelegate {
     init(model: RecorderViewModel) {
         panel = FloatingPanel(
             contentRect: NSRect(x: 0, y: 0, width: Layout.initialWidth, height: Layout.initialHeight),
-            styleMask: [.borderless, .nonactivatingPanel],
+            styleMask: [.borderless],
             backing: .buffered,
             defer: false
         )
         panel.isFloatingPanel = true
         panel.level = .popUpMenu
+        panel.hidesOnDeactivate = false   // Critical: borderless panels auto-hide
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = false
@@ -164,6 +165,16 @@ private final class FloatingPanel: NSPanel {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
     override var isKeyWindow: Bool { true }
+
+    // Keep the panel key at all times so NSVisualEffectView stays in its
+    // active / emphasized state. Without this, clicking another app would
+    // cause the panel to lose key status and the glass effect to dim.
+    // `hidesOnDeactivate = false` prevents the window server from hiding
+    // the borderless panel during the brief moment between resignKey/makeKey.
+    override func resignKey() {
+        super.resignKey()
+        makeKey()
+    }
 }
 
 // MARK: - FirstMouseHostingView

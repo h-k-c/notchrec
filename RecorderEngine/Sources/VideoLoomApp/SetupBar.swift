@@ -351,16 +351,21 @@ private struct WindowAppMenu: View {
     }
 }
 
-// MARK: - Record button (Stitch design: 96×40 pill, gradient circle + red dot + red border)
+// MARK: - Record button (compact circle + red recording dot)
 
 private struct RecordButton: View {
     @ObservedObject var model: RecorderViewModel
     @State private var pressed = false
     @State private var circleScale: CGFloat = 1.0
 
-    // Stitch HTML: linearGradient #3b82f6→#2563eb (record-btn-specific, not primary token)
+    // Stitch HTML: linearGradient #3b82f6→#2563eb
     private static let gradTop = Color(red: 0.231, green: 0.510, blue: 0.965) // #3B82F6
     private static let gradBot = Color(red: 0.145, green: 0.388, blue: 0.922) // #2563EB
+
+    private var isRecording: Bool {
+        if case .recording = model.state { return true }
+        return false
+    }
 
     private var isBusy: Bool {
         if case .preparing = model.state { return true }
@@ -374,8 +379,8 @@ private struct RecordButton: View {
             model.toggleRecording()
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { pressed = false }
         } label: {
-            HStack(spacing: 8) {
-                // Left: animated breathing blue gradient circle (SVG ANIMATION_4 in Stitch)
+            HStack(spacing: 4) {
+                // Blue gradient circle with video icon
                 ZStack {
                     Circle()
                         .fill(LinearGradient(
@@ -391,22 +396,20 @@ private struct RecordButton: View {
                 .frame(width: 30, height: 30)
                 .scaleEffect(circleScale)
 
-                // Right: fiber_manual_record (text-[24px] text-error) → red filled circle
-                Circle()
-                    .fill(Theme.red)
-                    .frame(width: 13, height: 13)
+                // Small red recording dot (only visible when recording)
+                if isRecording {
+                    Circle()
+                        .fill(Theme.red)
+                        .frame(width: 8, height: 8)
+                        .transition(.opacity)
+                }
             }
-            .frame(width: 96, height: 40)
-            .overlay(
-                // border-2 border-error opacity-50 (absolute inset)
-                Capsule(style: .continuous)
-                    .strokeBorder(Theme.red.opacity(0.50), lineWidth: 2)
-            )
-            .contentShape(Capsule(style: .continuous))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .scaleEffect(pressed ? 0.92 : 1)
         .animation(Theme.spring, value: pressed)
+        .animation(.easeInOut(duration: 0.2), value: isRecording)
         .disabled(isBusy)
         .opacity(isBusy ? 0.5 : 1)
         .onAppear {
@@ -414,6 +417,6 @@ private struct RecordButton: View {
                 circleScale = 1.05
             }
         }
-        .help("开始录制")
+        .help(isRecording ? "停止录制" : "开始录制")
     }
 }

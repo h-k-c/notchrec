@@ -66,26 +66,27 @@ enum SourceResolver {
             return Resolved(filter: filter, width: w, height: h, sourceRect: nil)
 
         case .application(let bundleID):
-            guard let app = content.applications.first(where: { $0.bundleIdentifier == bundleID }) else {
-                throw ResolveError.applicationNotFound(bundleID)
-            }
-            // Host the capture on the display carrying the app's largest window,
-            // falling back to the first display, then filter to just this app.
+            // ScreenCaptureKit has no native "capture all windows of an app"
+            // filter that outputs at the app's bounding-box size. The
+            // `including: [app]` display filter always outputs at full display
+            // resolution, leaving black bars around the app windows. The only
+            // way to get a clean, correctly-sized output is to capture the
+            // app's largest window via `desktopIndependentWindow:`. Multi-
+            // window apps can use region mode as a fallback.
             let appWindows = content.windows.filter {
                 $0.owningApplication?.bundleIdentifier == bundleID
             }
-            let anchor = appWindows.max {
+            guard let window = appWindows.max(by: {
                 $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height
-            }
-            let host = anchor.map { display(containing: $0.frame, in: content.displays) }
-                ?? content.displays.first
-            guard let display = host else {
+            }) else {
                 throw ResolveError.applicationNotFound(bundleID)
             }
-            let filter = SCContentFilter(
-                display: display, including: [app], exceptingWindows: []
-            )
-            let (w, h) = displayPixelSize(display, resolution)
+            let filter = SCContentFilter(desktopIndependentWindow: window)
+            let host = display(containing: window.frame, in: content.displays)
+            let scale = host.map(backingScale(of:)) ?? 2
+            let pixelW = Double(window.frame.width) * scale
+            let pixelH = Double(window.frame.height) * scale
+            let (w, h) = applyPolicy(width: pixelW, height: pixelH, resolution)
             return Resolved(filter: filter, width: w, height: h, sourceRect: nil)
 
         case .region(let displayID, let rect):

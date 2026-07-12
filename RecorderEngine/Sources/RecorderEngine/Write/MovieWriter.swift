@@ -27,6 +27,8 @@ final class MovieWriter: @unchecked Sendable {
     // MARK: - State
 
     let outputURL: URL
+    private let outputWidth: Int
+    private let outputHeight: Int
     private let writer: AVAssetWriter
     private let videoInput: AVAssetWriterInput
     /// Used for the composited-frame path (camera bubble burned in); the no-
@@ -80,6 +82,8 @@ final class MovieWriter: @unchecked Sendable {
         systemAudioEnabled: Bool = false
     ) throws {
         self.outputURL = outputURL
+        self.outputWidth = width
+        self.outputHeight = height
 
         try? FileManager.default.removeItem(at: outputURL)
 
@@ -338,10 +342,36 @@ final class MovieWriter: @unchecked Sendable {
     func finish() async throws -> URL {
         try await withCheckedThrowingContinuation { continuation in
             queue.async { [self] in
-                guard sessionStarted else {
-                    continuation.resume(throwing: WriterError.notWriting(writer.status))
+                // If no frames were ever appended (e.g. very short recording
+                // where the capturer was stopped before the first frame arrived),
+                // write a single blank frame so the file is valid.
+                if !sessionStarted {
+                    let blankDuration = CMTime(value: 1, timescale: 30)
+                    guard writer.startWriting() else {
+                        continuation.resume(throwing: WriterError.notWriting(writer.status))
+                        return
+                    }
+                    writer.startSession(atSourceTime: .zero)
+                    // Render a black frame at the output resolution.
+                    let cw = outputWidth
+                    let ch = outputHeight
+                    if cw > 0, ch > 0, let blank = makeBlankFrame(width: cw, height: ch) {
+                        pixelAdaptor.append(blank, withPresentationTime: .zero)
+                    }
+                    videoInput.markAsFinished()
+                    micInput?.markAsFinished()
+                    systemAudioInput?.markAsFinished()
+                    writer.endSession(atSourceTime: blankDuration)
+                    writer.finishWriting {
+                        if self.writer.status == .completed {
+                            continuation.resume(returning: self.outputURL)
+                        } else {
+                            continuation.resume(throwing: WriterError.notWriting(self.writer.status))
+                        }
+                    }
                     return
                 }
+                // Normal path: frames were written, finalize the session.
                 // End at the real stop time (host clock), not the last changed
                 // frame. Screen capture only emits frames when pixels change, so
                 // a static tail would otherwise truncate the recording. Holding
@@ -370,5 +400,27 @@ final class MovieWriter: @unchecked Sendable {
                 }
             }
         }
+    }
+
+    /// Create a solid-black CVPixelBuffer at the given dimensions.
+    private func makeBlankFrame(width: Int, height: Int) -> CVPixelBuffer? {
+        let attrs: [String: Any] = [
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+            kCVPixelBufferWidthKey as String: width,
+            kCVPixelBufferHeightKey as String: height,
+            kCVPixelBufferIOSurfacePropertiesKey as String: [:],
+        ]
+        var buffer: CVPixelBuffer?
+        guard CVPixelBufferCreate(kCFAllocatorDefault, width, height,
+                                  kCVPixelFormatType_32BGRA, attrs as CFDictionary,
+                                  &buffer) == kCVReturnSuccess,
+              let pixelBuffer = buffer else { return nil }
+        CVPixelBufferLockBaseAddress(pixelBuffer, [])
+        if let base = CVPixelBufferGetBaseAddress(pixelBuffer) {
+            let bytesPerRow = CVPixelBufferGetBytesPerRow(pixelBuffer)
+            memset(base, 0, bytesPerRow * height)
+        }
+        CVPixelBufferUnlockBaseAddress(pixelBuffer, [])
+        return pixelBuffer
     }
 }

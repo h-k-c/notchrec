@@ -24,6 +24,7 @@ struct VisualEffectBackground: NSViewRepresentable {
 
     private final class CapsuleEffectView: NSVisualEffectView {
         private var maskedHeight: CGFloat = -1
+        private var stateObserver: NSKeyValueObservation?
 
         override func layout() {
             super.layout()
@@ -53,6 +54,15 @@ struct VisualEffectBackground: NSViewRepresentable {
                         self, selector: #selector(pinActive), name: name, object: w)
                 }
             }
+            // KVO on the state property — force it back to .active whenever
+            // the system tries to dim the effect (happens when the window is
+            // not key, which is always true for a .nonactivatingPanel).
+            stateObserver = observe(\.state, options: [.new]) { [weak self] _, change in
+                if change.newValue != .active {
+                    self?.state = .active
+                }
+            }
+            pinActive()
         }
 
         @objc private func pinActive() {
