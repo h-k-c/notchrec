@@ -148,6 +148,11 @@ struct SettingsView: View {
     private var generalCard: some View {
         SettingsCard(title: "录制", color: Theme.screen) {
             VStack(alignment: .leading, spacing: 12) {
+                settingRow("显示模式") {
+                    GlassSegmented(
+                        options: [("灵动岛", IslandDisplayMode.notch), ("药丸", .pill)],
+                        selection: $model.settings.islandDisplayMode, accent: Theme.screen)
+                }
                 settingRow("倒计时") {
                     GlassSegmented(options: [("关闭", false), ("3-2-1", true)],
                                    selection: $model.settings.countdownEnabled, accent: Theme.screen)

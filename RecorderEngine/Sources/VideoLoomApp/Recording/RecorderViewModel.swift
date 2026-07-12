@@ -189,6 +189,8 @@ final class RecorderViewModel: ObservableObject {
 
     func toggleRecording() {
         if isRecording {
+            // Immediately show finished UI — don't wait for engine to finalize.
+            justFinished = true
             Task { await stop() }
         } else if settings.countdownEnabled {
             countdown.begin(from: 3) { [weak self] in Task { await self?.start() } }

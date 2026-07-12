@@ -1,6 +1,14 @@
 import Foundation
 import RecorderEngine
 
+/// Display mode for the recording UI.
+enum IslandDisplayMode: String, Equatable, Hashable {
+    /// Self-rendered dynamic island in the screen notch area.
+    case notch
+    /// Original pill-shaped floating panel at the bottom.
+    case pill
+}
+
 /// How the camera overlay is rendered on screen during recording.
 enum CameraStyle: String, Equatable {
     /// Circular floating bubble (Loom-style).
@@ -28,6 +36,8 @@ struct RecorderSettings: Equatable {
     var countdownEnabled: Bool
     /// Also export a standalone .m4a audio file alongside the video.
     var exportAudioFile: Bool
+    /// Display mode: notch (dynamic island) or pill (floating panel).
+    var islandDisplayMode: IslandDisplayMode
 
     // MARK: Derived engine types
 
@@ -63,7 +73,8 @@ struct RecorderSettings: Equatable {
         bubbleMarginRatio: 0.03,
         cameraStyle: .bubble,
         countdownEnabled: true,
-        exportAudioFile: false
+        exportAudioFile: false,
+        islandDisplayMode: .notch
     )
 
     // MARK: Persistence
@@ -80,6 +91,7 @@ struct RecorderSettings: Equatable {
         static let cameraStyle = "cameraStyle"
         static let countdownEnabled = "countdownEnabled"
         static let exportAudioFile = "exportAudioFile"
+        static let islandDisplayMode = "islandDisplayMode"
     }
 
     static func load(from defaults: UserDefaults = .standard) -> RecorderSettings {
@@ -120,6 +132,10 @@ struct RecorderSettings: Equatable {
         if defaults.object(forKey: Key.exportAudioFile) != nil {
             settings.exportAudioFile = defaults.bool(forKey: Key.exportAudioFile)
         }
+        if let raw = defaults.string(forKey: Key.islandDisplayMode),
+           let mode = IslandDisplayMode(rawValue: raw) {
+            settings.islandDisplayMode = mode
+        }
         return settings
     }
 
@@ -135,5 +151,6 @@ struct RecorderSettings: Equatable {
         defaults.set(cameraStyle.rawValue, forKey: Key.cameraStyle)
         defaults.set(countdownEnabled, forKey: Key.countdownEnabled)
         defaults.set(exportAudioFile, forKey: Key.exportAudioFile)
+        defaults.set(islandDisplayMode.rawValue, forKey: Key.islandDisplayMode)
     }
 }

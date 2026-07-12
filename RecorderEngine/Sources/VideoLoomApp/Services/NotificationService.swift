@@ -8,6 +8,7 @@ enum NotificationService {
 
     /// Ask once (quietly) at launch.
     static func requestAuthorization() {
+        guard Bundle.main.bundleIdentifier != nil else { return }
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
     }
 
