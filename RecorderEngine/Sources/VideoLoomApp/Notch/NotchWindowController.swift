@@ -16,20 +16,18 @@ class NotchWindowController: NSWindowController {
     ) {
         self.viewModel = viewModel
 
-        // Use a compact window that only covers the notch area,
-        // not the full screen width. This greatly improves rendering performance.
-        // Window size: wide enough for expanded panel + padding.
-        let expandedWidth: CGFloat = 420
-        let expandedHeight: CGFloat = 300
-        let windowFrame = NSRect(
-            x: screen.frame.midX - expandedWidth / 2,
-            y: screen.frame.maxY - expandedHeight,
-            width: expandedWidth,
-            height: expandedHeight
+        // Window starts at closed notch size — exactly matches the hitTest rect.
+        // No oversized transparent region = no click blocking below/around the notch.
+        let closedSize = viewModel.closedSize
+        let closedFrame = NSRect(
+            x: screen.frame.midX - (closedSize.width + 20) / 2,
+            y: screen.frame.maxY - (closedSize.height + 10),
+            width: closedSize.width + 20,
+            height: closedSize.height + 10
         )
 
         let notchWindow = NotchPanel(
-            contentRect: windowFrame,
+            contentRect: closedFrame,
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
@@ -39,12 +37,12 @@ class NotchWindowController: NSWindowController {
 
         let hostingController = NotchViewController(viewModel: viewModel)
         notchWindow.contentViewController = hostingController
-        notchWindow.setFrame(windowFrame, display: true)
+        notchWindow.setFrame(closedFrame, display: true)
 
-        // Toggle mouse event handling based on notch state OR hide state
-        Publishers.CombineLatest(viewModel.$status, viewModel.$shouldHide)
+        // Observe changes that affect window frame & event handling
+        Publishers.CombineLatest3(viewModel.$status, viewModel.$shouldHide, viewModel.$openedMeasuredHeight)
             .receive(on: DispatchQueue.main)
-            .sink { [weak self, weak notchWindow] _ in
+            .sink { [weak self, weak notchWindow] _, _, _ in
                 guard let self, let notchWindow else { return }
                 self.updateWindowPresentation(window: notchWindow)
             }
@@ -65,7 +63,46 @@ class NotchWindowController: NSWindowController {
         fatalError("init(coder:) has not been implemented")
     }
 
+    /// Resize window frame to exactly match the notch content + hit area.
+    /// No extra transparent margins = no click blocking.
+    private func updateWindowFrame(window: NotchPanel) {
+        let screen = window.screen ?? NSScreen.main ?? .init()
+
+        let targetSize: CGSize
+        switch viewModel.status {
+        case .opened:
+            let panelSize = viewModel.openedSize
+            targetSize = CGSize(
+                width: panelSize.width + 52,
+                height: panelSize.height + 60
+            )
+        case .closed, .popping:
+            let closedSize = viewModel.closedSize
+            targetSize = CGSize(
+                width: closedSize.width + 20,
+                height: closedSize.height + 10
+            )
+        }
+
+        let boundedSize = CGSize(
+            width: max(targetSize.width, 50),
+            height: max(targetSize.height, 50)
+        )
+        let newFrame = NSRect(
+            x: screen.frame.midX - boundedSize.width / 2,
+            y: screen.frame.maxY - boundedSize.height,
+            width: boundedSize.width,
+            height: boundedSize.height
+        )
+
+        guard window.frame != newFrame else { return }
+        window.setFrame(newFrame, display: true, animate: false)
+    }
+
     private func updateWindowPresentation(window: NotchPanel) {
+        // Always resize first to keep the window tight around content
+        updateWindowFrame(window: window)
+
         let shouldHide = viewModel.shouldHideWindowPresentation
 
         if shouldHide {

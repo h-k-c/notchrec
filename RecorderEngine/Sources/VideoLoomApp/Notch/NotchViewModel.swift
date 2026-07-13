@@ -33,7 +33,7 @@ final class NotchViewModel: ObservableObject {
     @Published private(set) var hasPhysicalNotch: Bool
 
     private static let defaultClosedHeight = ScreenNotchMetrics.fallbackClosedHeight
-    private static let defaultClosedWidth: CGFloat = 185
+    private static let defaultClosedWidth: CGFloat = 220
 
     var deviceNotchRect: CGRect { geometry.deviceNotchRect }
     var screenRect: CGRect { geometry.screenRect }
@@ -125,7 +125,7 @@ final class NotchViewModel: ObservableObject {
             let systemWidth = ceil(deviceNotchRect.width)
             guard systemWidth > 0 else { return Self.defaultClosedWidth }
             // Wider than physical notch for better content fit.
-            return systemWidth + 53
+            return systemWidth + 88
         }()
         self.events = EventMonitors.shared
         setupEventHandlers()
