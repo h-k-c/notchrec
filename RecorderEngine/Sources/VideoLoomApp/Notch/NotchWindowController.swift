@@ -16,14 +16,13 @@ class NotchWindowController: NSWindowController {
     ) {
         self.viewModel = viewModel
 
-        // Window starts at closed notch size — exactly matches the hitTest rect.
-        // No oversized transparent region = no click blocking below/around the notch.
+        // Window starts at closed notch size — exactly matches visual content.
         let closedSize = viewModel.closedSize
         let closedFrame = NSRect(
-            x: screen.frame.midX - (closedSize.width + 20) / 2,
-            y: screen.frame.maxY - (closedSize.height + 10),
-            width: closedSize.width + 20,
-            height: closedSize.height + 10
+            x: screen.frame.midX - closedSize.width / 2,
+            y: screen.frame.maxY - closedSize.height,
+            width: closedSize.width,
+            height: closedSize.height
         )
 
         let notchWindow = NotchPanel(
@@ -63,25 +62,24 @@ class NotchWindowController: NSWindowController {
         fatalError("init(coder:) has not been implemented")
     }
 
-    /// Resize window frame to exactly match the notch content + hit area.
-    /// No extra transparent margins = no click blocking.
+    /// Resize window frame to exactly match the visible notch content.
+    /// No transparent margins outside the visual area = no click blocking.
     private func updateWindowFrame(window: NotchPanel) {
         let screen = window.screen ?? NSScreen.main ?? .init()
 
+        // Frame dimensions must match the SwiftUI visual area exactly:
+        //   - Closed: no extra padding in NotchView → closedSize
+        //   - Opened: .padding(.horizontal, 10) + .padding(.bottom, 6)
         let targetSize: CGSize
         switch viewModel.status {
         case .opened:
             let panelSize = viewModel.openedSize
             targetSize = CGSize(
-                width: panelSize.width + 52,
-                height: panelSize.height + 60
+                width: panelSize.width + 20,
+                height: panelSize.height + 6
             )
         case .closed, .popping:
-            let closedSize = viewModel.closedSize
-            targetSize = CGSize(
-                width: closedSize.width + 20,
-                height: closedSize.height + 10
-            )
+            targetSize = viewModel.closedSize
         }
 
         let boundedSize = CGSize(
