@@ -1,10 +1,10 @@
 import Foundation
 
 enum L {
-    static let selectSourceFirst = "先选择要录制的内容"
-    static let screenPermissionRequired = "需要「屏幕录制」权限，请在系统设置中开启后重启应用"
-    static let screenPermissionRequiredShort = "需要「屏幕录制」权限，请在系统设置中开启"
+    static let selectSourceFirst = "请先选择要录制的屏幕、窗口或应用"
+    static let screenPermissionRequiredShort = "需要屏幕录制权限"
+    static let screenPermissionHint = "点击右侧「打开设置」按钮，在隐私与安全性中勾选 VideoLoom 即可"
     static func permissionRequired(for label: String) -> String {
-        "需要「\(label)」权限才能录制"
+        "需要「\(label)」权限，请在弹窗中允许，或点击「打开设置」手动开启"
     }
 }

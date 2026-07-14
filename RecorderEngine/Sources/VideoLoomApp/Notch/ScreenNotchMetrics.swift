@@ -1,4 +1,19 @@
+import AppKit
 import CoreGraphics
+
+// MARK: - NSScreen + built-in detection
+
+extension NSScreen {
+    /// Whether this screen is the built-in display (e.g. MacBook internal screen).
+    var isBuiltin: Bool {
+        guard let screenNumber = deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber else {
+            return false
+        }
+        return CGDisplayIsBuiltin(screenNumber.uint32Value) != 0
+    }
+}
+
+// MARK: - ScreenNotchMetrics
 
 /// Centralizes system notch detection and fallbacks.
 /// Directly ported from PingIsland.

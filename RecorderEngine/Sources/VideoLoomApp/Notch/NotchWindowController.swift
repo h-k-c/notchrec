@@ -7,6 +7,7 @@ import SwiftUI
 /// without the plugin system.
 class NotchWindowController: NSWindowController {
     let viewModel: NotchViewModel
+    let targetScreen: NSScreen
     private var cancellables = Set<AnyCancellable>()
 
     init(
@@ -15,6 +16,7 @@ class NotchWindowController: NSWindowController {
         performBootAnimation: Bool
     ) {
         self.viewModel = viewModel
+        self.targetScreen = screen
 
         // Window starts at closed notch size — exactly matches visual content.
         let closedSize = viewModel.closedSize
@@ -65,7 +67,7 @@ class NotchWindowController: NSWindowController {
     /// Resize window frame to exactly match the visible notch content.
     /// No transparent margins outside the visual area = no click blocking.
     private func updateWindowFrame(window: NotchPanel) {
-        let screen = window.screen ?? NSScreen.main ?? .init()
+        let screen = window.screen ?? targetScreen
 
         // Frame dimensions must match the SwiftUI visual area exactly:
         //   - Closed: no extra padding in NotchView → closedSize
@@ -73,11 +75,17 @@ class NotchWindowController: NSWindowController {
         let targetSize: CGSize
         switch viewModel.status {
         case .opened:
-            let panelSize = viewModel.openedSize
-            targetSize = CGSize(
-                width: panelSize.width + 20,
-                height: panelSize.height + 6
-            )
+            if viewModel.isStaticPanel {
+                // External screen: compact notch bar.
+                let sz = viewModel.closedSize
+                targetSize = CGSize(width: sz.width, height: 48)
+            } else {
+                let panelSize = viewModel.openedSize
+                targetSize = CGSize(
+                    width: panelSize.width + 20,
+                    height: panelSize.height + 6
+                )
+            }
         case .closed, .popping:
             targetSize = viewModel.closedSize
         }

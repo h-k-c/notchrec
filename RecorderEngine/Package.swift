@@ -3,6 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "RecorderEngine",
+    defaultLocalization: "en",
     platforms: [
         .macOS(.v14)
     ],
@@ -28,6 +29,7 @@ let package = Package(
         .executableTarget(
             name: "VideoLoomApp",
             dependencies: ["RecorderEngine"],
+            resources: [.process("en.lproj"), .process("zh-Hans.lproj")],
             swiftSettings: [
                 .swiftLanguageMode(.v5)
             ]

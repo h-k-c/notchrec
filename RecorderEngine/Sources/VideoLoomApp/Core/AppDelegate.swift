@@ -24,6 +24,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         UserDefaults.standard.set(true, forKey: "ApplePersistenceIgnoreState")
     }
 
+    var activationWindow: NSWindow?
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         applyDisplayMode()
 
@@ -34,13 +36,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NotificationService.requestAuthorization()
         hotKey.register { [weak self] in self?.model.toggleRecording() }
 
-        // Observe display mode changes
+        // License check — show activation window if trial expired and not activated.
+        LicenseManager.shared.checkAccess()
+        if LicenseManager.shared.showActivation {
+            showActivationWindow()
+        }
+        LicenseManager.shared.$showActivation
+            .receive(on: RunLoop.main)
+            .sink { [weak self] show in
+                if show { self?.showActivationWindow() }
+                else { self?.hideActivationWindow() }
+            }
+            .store(in: &cancellables)
+
+
+        // Observe display mode / screen target changes
         model.$settings
-            .map(\.islandDisplayMode)
-            .removeDuplicates()
+            .map { ($0.islandDisplayMode, $0.islandScreenTarget) }
+            .removeDuplicates(by: ==)
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
                 self?.applyDisplayMode()
+            }
+            .store(in: &cancellables)
+
+        // Observe screen connect / disconnect
+        NotificationCenter.default
+            .publisher(for: NSApplication.didChangeScreenParametersNotification)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                self?.handleScreenChange()
             }
             .store(in: &cancellables)
 
@@ -59,6 +84,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let mode = model.settings.islandDisplayMode
         switch mode {
         case .notch:
+            // Always tear down first so screen-target changes take effect.
+            teardownNotchMode()
             setupNotchMode()
             // Show pill during idle so user has access to controls.
             // The pill will be hidden when recording starts (notch takes over).
@@ -71,8 +98,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func setupNotchMode() {
         guard notchController == nil else { return }
-        let screen = NSScreen.screens.first ?? NSScreen.main
-        guard let screen else { return }
+        guard let screen = currentIslandScreen() else { return }
 
         // Compute safe area top inset from auxiliary areas (notch detection).
         // The auxiliary top left/right areas represent the safe region on each side
@@ -146,6 +172,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    // MARK: - Screen Selection
+
+    /// Returns the screen the notch should appear on based on user preference.
+    private func currentIslandScreen() -> NSScreen? {
+        switch model.settings.islandScreenTarget {
+        case .builtin:
+            return NSScreen.screens.first ?? NSScreen.main
+        case .external:
+            if let external = NSScreen.screens.first(where: { !$0.isBuiltin }) {
+                return external
+            }
+            // Fallback to built-in if no external screen is connected.
+            return NSScreen.screens.first ?? NSScreen.main
+        }
+    }
+
+    /// Re-apply notch mode when screens are connected or disconnected.
+    private func handleScreenChange() {
+        guard model.settings.islandDisplayMode == .notch else { return }
+        teardownNotchMode()
+        setupNotchMode()
+        syncPillVisibility(state: model.state, justFinished: model.justFinished)
+    }
+
     // MARK: - Settings window
 
     func openSettingsWindow() {
@@ -167,6 +217,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         w.makeKeyAndOrderFront(nil)
         w.orderFrontRegardless()
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    // MARK: - Activation Window
+
+    private func showActivationWindow() {
+        if let w = activationWindow, w.isVisible {
+            w.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+            return
+        }
+        let hosting = NSHostingController(rootView: ActivationView())
+        let w = NSWindow(contentViewController: hosting)
+        w.title = "Activate VideoLoom"
+        w.styleMask = [.titled, .closable]
+        w.isReleasedWhenClosed = false
+        w.center()
+        w.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
+        activationWindow = w
+        w.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    private func hideActivationWindow() {
+        activationWindow?.orderOut(nil)
+        activationWindow = nil
     }
 
     // MARK: - Private

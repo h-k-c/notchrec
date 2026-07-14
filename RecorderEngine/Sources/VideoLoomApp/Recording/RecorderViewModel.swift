@@ -153,7 +153,7 @@ final class RecorderViewModel: ObservableObject {
             try? dbg.write(to: URL(fileURLWithPath: "/tmp/vl-debug.txt"), atomically: true, encoding: .utf8)
             if PermissionsService.isScreenPermissionError(error) {
                 permissionMissing = .screen
-                showError(L.screenPermissionRequired, autoClear: false)
+                showError(L.screenPermissionHint, autoClear: false)
             }
         }
     }
@@ -176,13 +176,27 @@ final class RecorderViewModel: ObservableObject {
     func toggleCamera() {
         var config = deviceConfig
         config.cameraEnabled.toggle()
-        if config.cameraEnabled, config.cameraID == nil { config.cameraID = cameras.first?.id }
+        if config.cameraEnabled {
+            if cameras.isEmpty {
+                showError("未检测到摄像头设备，请确认权限已授权", autoClear: true)
+                return
+            }
+            if config.cameraID == nil { config.cameraID = cameras.first?.id }
+        }
         deviceConfig = config
     }
 
     func toggleMic() {
-        deviceConfig.micEnabled.toggle()
-        if deviceConfig.micEnabled, deviceConfig.micID == nil { deviceConfig.micID = microphones.first?.id }
+        var config = deviceConfig
+        config.micEnabled.toggle()
+        if config.micEnabled {
+            if microphones.isEmpty {
+                showError("未检测到麦克风设备，请确认权限已授权", autoClear: true)
+                return
+            }
+            if config.micID == nil { config.micID = microphones.first?.id }
+        }
+        deviceConfig = config
     }
 
     // MARK: - Recording Control

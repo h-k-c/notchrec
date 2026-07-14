@@ -100,6 +100,10 @@ final class NotchViewModel: ObservableObject {
 
     @Published var shouldHide: Bool = true
 
+    /// Whether this panel has no physical notch to nest into.
+    /// On external screens the panel should always stay opened — no collapse/expand.
+    var isStaticPanel: Bool { !hasPhysicalNotch }
+
     var shouldHideWindowPresentation: Bool { shouldHide }
 
     var closedPresentationOffsetY: CGFloat { 0 }
@@ -217,7 +221,7 @@ final class NotchViewModel: ObservableObject {
                             hide = false
                         case .idle, .error:
                             hide = true
-                            if status == .opened { notchClose() }
+                            if !isStaticPanel, status == .opened { notchClose() }
                         }
                     }
                     self.shouldHide = hide
@@ -227,6 +231,9 @@ final class NotchViewModel: ObservableObject {
     }
 
     private func handleMouseMove(_ location: CGPoint) {
+        // Static panel (external screen): no hover expand.
+        guard !isStaticPanel else { return }
+
         let inNotch = isPointInHoverTrigger(location)
         let inOpened = status == .opened && geometry.isPointInOpenedPanel(location, size: openedSize)
         let newHovering = inNotch || inOpened
@@ -278,6 +285,7 @@ final class NotchViewModel: ObservableObject {
     }
 
     func notchClose() {
+        guard !isStaticPanel else { return }
         status = .closed
         openedMeasuredHeight = nil
     }

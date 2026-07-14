@@ -66,7 +66,7 @@ struct SettingsView: View {
                         Image(systemName: "folder.fill")
                             .font(.system(size: 11)).foregroundStyle(Theme.screen)
                         Text(model.settings.outputDirectory.path)
-                            .font(.caption).lineLimit(1).truncationMode(.middle)
+                            .font(.system(size: 12)).lineLimit(1).truncationMode(.middle)
                     }
                     .padding(.horizontal, 10)
                     .frame(height: 30)
@@ -153,6 +153,13 @@ struct SettingsView: View {
                         options: [("灵动岛", IslandDisplayMode.notch), ("药丸", .pill)],
                         selection: $model.settings.islandDisplayMode, accent: Theme.screen)
                 }
+                if model.settings.islandDisplayMode == .notch, hasExternalScreen {
+                    settingRow("显示在") {
+                        GlassSegmented(
+                            options: [("内建屏", IslandScreenTarget.builtin), ("外接屏", .external)],
+                            selection: $model.settings.islandScreenTarget, accent: Theme.screen)
+                    }
+                }
                 settingRow("倒计时") {
                     GlassSegmented(options: [("关闭", false), ("3-2-1", true)],
                                    selection: $model.settings.countdownEnabled, accent: Theme.screen)
@@ -165,6 +172,11 @@ struct SettingsView: View {
                     .font(.caption2).foregroundStyle(.secondary)
             }
         }
+    }
+
+    /// Whether an external display is currently connected.
+    private var hasExternalScreen: Bool {
+        NSScreen.screens.contains { !$0.isBuiltin }
     }
 
     private func chooseFolder() {

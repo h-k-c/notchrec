@@ -1,6 +1,5 @@
 import AVFoundation
 import AppKit
-import ScreenCaptureKit
 
 @MainActor
 enum PermissionsService {
@@ -22,10 +21,6 @@ enum PermissionsService {
     static func isScreenPermissionError(_ error: Error) -> Bool {
         let e = error as NSError
         return e.code == -3801 && e.domain.contains("ScreenCaptureKit")
-    }
-
-    static func mediaGranted(_ type: AVMediaType) -> Bool {
-        AVCaptureDevice.authorizationStatus(for: type) == .authorized
     }
 
     static func label(_ kind: Kind) -> String {

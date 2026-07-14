@@ -20,9 +20,18 @@ struct NotchView: View {
         viewModel.status == .opened ? cornerRadiusInsets.opened.bottom : cornerRadiusInsets.closed.bottom
     }
     private var currentNotchShape: NotchShape {
-        NotchShape(topCornerRadius: topCornerRadius, bottomCornerRadius: bottomCornerRadius)
+        if viewModel.isStaticPanel {
+            // External screen: use closed corner radii for the compact notch-bar look.
+            return NotchShape(topCornerRadius: cornerRadiusInsets.closed.top,
+                              bottomCornerRadius: cornerRadiusInsets.closed.bottom)
+        }
+        return NotchShape(topCornerRadius: topCornerRadius, bottomCornerRadius: bottomCornerRadius)
     }
     private var notchSize: CGSize {
+        if viewModel.isStaticPanel {
+            // External screen: compact notch bar, tall enough for a single row of controls.
+            return CGSize(width: viewModel.closedWidth, height: 48)
+        }
         switch viewModel.status {
         case .closed, .popping: return viewModel.closedSize
         case .opened: return viewModel.openedSize
@@ -52,26 +61,27 @@ struct NotchView: View {
 
     private var styledNotchLayout: some View {
         let isOpened = viewModel.status == .opened
+        let isStatic = viewModel.isStaticPanel
         return notchLayout
-            // 1) Constrain content width
             .frame(maxWidth: notchSize.width, alignment: .top)
-            // 2) Minimal padding — clipShape handles the rounded corners
-            .padding(.horizontal, isOpened ? 10 : 0)
-            .padding(.bottom, isOpened ? 6 : 0)
-            // 3) Background + clip
+            .padding(.horizontal, isStatic ? 0 : (isOpened ? 10 : 0))
+            .padding(.bottom, isStatic ? 0 : (isOpened ? 6 : 0))
             .background(.black)
             .clipShape(currentNotchShape)
             .overlay(alignment: .top) {
-                Rectangle().fill(.black).frame(height: 1).padding(.horizontal, topCornerRadius)
+                if !isStatic {
+                    Rectangle().fill(.black).frame(height: 1).padding(.horizontal, topCornerRadius)
+                }
             }
             .frame(
                 maxWidth: notchSize.width,
-                maxHeight: isOpened ? notchSize.height : nil,
+                maxHeight: isStatic ? notchSize.height : (isOpened ? notchSize.height : nil),
                 alignment: .top
             )
-            .animation(isOpened ? openAnimation : closeAnimation, value: viewModel.status)
+            .animation((isOpened && !isStatic) ? openAnimation : closeAnimation, value: viewModel.status)
             .contentShape(Rectangle())
             .onTapGesture {
+                guard !isStatic else { return }
                 if isOpened {
                     viewModel.notchClose()
                 } else {
@@ -84,13 +94,35 @@ struct NotchView: View {
 
     @ViewBuilder
     private var notchLayout: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            headerRow.frame(height: max(24, viewModel.closedSize.height)).zIndex(1)
-            if viewModel.status == .opened {
-                contentView
-                    .zIndex(0)
+        if viewModel.isStaticPanel {
+            // External screen: recording controls packed directly
+            // into the notch-shaped bar — just like the built-in screen's
+            // closed state, but with all buttons visible inside.
+            notchBarContent
+        } else {
+            // Built-in screen: header row + expandable content below.
+            VStack(alignment: .leading, spacing: 0) {
+                headerRow.frame(height: max(24, viewModel.closedSize.height)).zIndex(1)
+                if viewModel.status == .opened {
+                    contentView
+                        .zIndex(0)
+                }
             }
         }
+    }
+
+    /// External screen: controls packed into the notch-shaped bar.
+    @ViewBuilder
+    private var notchBarContent: some View {
+        Group {
+            if viewModel.justFinished {
+                finishedRow
+            } else {
+                recordingPanel
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
     }
 
     // MARK: - Header Row (closed state)
