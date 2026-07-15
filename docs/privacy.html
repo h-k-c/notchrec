@@ -17,48 +17,48 @@
 </head>
 <body>
 <div class="bg-layer"><div class="mesh-gradient"></div></div>
-<nav class="navbar"><div class="container"><div class="navbar-logo"><a href="/" style="text-decoration:none;color:inherit;">VideoLoom</a></div></div></nav>
+<nav class="navbar"><div class="container">
+  <div class="navbar-logo"><a href="/" style="text-decoration:none;color:inherit;">VideoLoom</a></div>
+  <div class="navbar-actions">
+    <button class="btn btn-lang" id="langToggle" aria-label="Switch language">中文</button>
+  </div>
+</div></nav>
 <main class="legal">
-  <h1>Privacy Policy</h1>
-  <p class="date">Last updated: July 15, 2026</p>
+  <h1 data-i18n="privacy.title">Privacy Policy</h1>
+  <p class="date" data-i18n="privacy.date">Last updated: July 15, 2026</p>
 
-  <h2>1. Information We Collect</h2>
-  <p>VideoLoom is a native macOS screen recording application. We collect the <strong>minimum data necessary</strong> to provide our service:</p>
+  <h2 data-i18n="privacy.s1h">1. Information We Collect</h2>
+  <p data-i18n="privacy.s1p">VideoLoom is a native macOS screen recording application. We collect the minimum data necessary to provide our service:</p>
   <ul>
-    <li><strong>License Activation Data:</strong> When you activate a license, we store your license key and device identifier locally on your Mac. This data is transmitted to our licensing server solely to validate your license.</li>
-    <li><strong>Payment Information:</strong> Payments are processed by our third-party payment processor (Creem). We do not collect or store your credit card details. Creem's privacy policy applies to payment data.</li>
+    <li data-i18n="privacy.s1l1">License Activation Data: When you activate a license, we store your license key and device identifier locally on your Mac. This data is transmitted to our licensing server solely to validate your license.</li>
+    <li data-i18n="privacy.s1l2">Payment Information: Payments are processed by our third-party payment processor (Creem). We do not collect or store your credit card details.</li>
   </ul>
 
-  <h2>2. What We Do NOT Collect</h2>
+  <h2 data-i18n="privacy.s2h">2. What We Do NOT Collect</h2>
   <ul>
-    <li>We do <strong>not</strong> record, upload, or transmit your screen content.</li>
-    <li>We do <strong>not</strong> access your camera or microphone without your explicit permission.</li>
-    <li>We do <strong>not</strong> collect analytics, telemetry, or usage data.</li>
-    <li>We do <strong>not</strong> use cookies or tracking technologies on our website.</li>
+    <li data-i18n="privacy.s2l1">We do not record, upload, or transmit your screen content.</li>
+    <li data-i18n="privacy.s2l2">We do not access your camera or microphone without your explicit permission.</li>
+    <li data-i18n="privacy.s2l3">We do not collect analytics, telemetry, or usage data.</li>
+    <li data-i18n="privacy.s2l4">We do not use cookies or tracking technologies on our website.</li>
   </ul>
 
-  <h2>3. How We Use Your Data</h2>
-  <p>Your license activation data is used exclusively for:</p>
-  <ul>
-    <li>Validating your software license</li>
-    <li>Providing license-related support</li>
-  </ul>
-  <p>We never sell, share, or use your data for advertising or marketing purposes.</p>
+  <h2 data-i18n="privacy.s3h">3. How We Use Your Data</h2>
+  <p data-i18n="privacy.s3p">Your license activation data is used exclusively for validating your software license and providing license-related support. We never sell, share, or use your data for advertising or marketing purposes.</p>
 
-  <h2 id="security">4. Data Security</h2>
-  <p>VideoLoom runs entirely on your device. Screen recordings are saved directly to your local storage. No recording data is ever uploaded to our servers. License validation uses encrypted communication (HTTPS).</p>
+  <h2 id="security" data-i18n="privacy.s4h">4. Data Security</h2>
+  <p data-i18n="privacy.s4p">VideoLoom runs entirely on your device. Screen recordings are saved directly to your local storage. No recording data is ever uploaded to our servers. License validation uses encrypted communication (HTTPS).</p>
 
-  <h2>5. Third-Party Services</h2>
+  <h2 data-i18n="privacy.s5h">5. Third-Party Services</h2>
   <ul>
-    <li><strong>Creem:</strong> Payment processing. <a href="https://creem.io/privacy" target="_blank" rel="noopener">Creem Privacy Policy</a></li>
-    <li><strong>GitHub:</strong> Software distribution (downloads). <a href="https://docs.github.com/en/site-policy/privacy-policies/github-privacy-statement" target="_blank" rel="noopener">GitHub Privacy Statement</a></li>
+    <li data-i18n="privacy.s5l1">Creem: Payment processing.</li>
+    <li data-i18n="privacy.s5l2">GitHub: Software distribution (downloads).</li>
   </ul>
 
-  <h2>6. Your Rights</h2>
-  <p>You have the right to access, correct, or delete any personal data we hold. Since we collect minimal data, most information is stored locally on your device. Contact us at the email below for any privacy-related requests.</p>
+  <h2 data-i18n="privacy.s6h">6. Your Rights</h2>
+  <p data-i18n="privacy.s6p">You have the right to access, correct, or delete any personal data we hold. Since we collect minimal data, most information is stored locally on your device. Contact us at the email below for any privacy-related requests.</p>
 
-  <h2>7. Contact Us</h2>
-  <p>For privacy questions or data requests:<br/>
+  <h2 data-i18n="privacy.s7h">7. Contact Us</h2>
+  <p><span data-i18n="privacy.s7p">For privacy questions or data requests:</span><br/>
   Email: <a href="mailto:kopor0001@gmail.com">kopor0001@gmail.com</a></p>
 </main>
 <footer class="footer">
@@ -71,5 +71,6 @@
     </div>
   </div>
 </footer>
+<script src="js/script.js"></script>
 </body>
 </html>
