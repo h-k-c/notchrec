@@ -215,12 +215,17 @@
   // Init language
   applyLanguage(currentLang);
 
-  document.addEventListener("DOMContentLoaded", () => {
+  function setupLangToggle() {
     const toggle = document.getElementById("langToggle");
     if (toggle) {
       toggle.addEventListener("click", toggleLanguage);
     }
-  });
+  }
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", setupLangToggle);
+  } else {
+    setupLangToggle();
+  }
 
   /* ---- Particle Canvas System ---- */
   const canvas = document.getElementById("particle-canvas");
