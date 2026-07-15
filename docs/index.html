@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html class="light" lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title data-i18n="seo.title">VideoLoom — The Native Way to Record Your Screen</title>
+  <meta name="description" content="Pixel-perfect screen recording with the lightweight power of ScreenCaptureKit. Built for performance, designed for macOS." data-i18n-attr="content" data-i18n-key="seo.description" />
+  <meta name="keywords" content="VideoLoom, screen recording, macOS, screen capture, Dynamic Island, Mac录屏, 屏幕录制" />
+  <meta name="author" content="VideoLoom" />
+
+  <!-- Open Graph -->
+  <meta property="og:title" content="VideoLoom — The Native Way to Record Your Screen" />
+  <meta property="og:description" content="Pixel-perfect screen recording with the lightweight power of ScreenCaptureKit." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://videoloom.pages.dev" />
+  <meta property="og:image" content="https://videoloom.pages.dev/og-image.png" />
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="VideoLoom" />
+  <meta name="twitter:description" content="Pixel-perfect screen recording for macOS." />
+
+  <!-- Icons -->
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+  <!-- Styles -->
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+
+  <!-- Background Layers -->
+  <div class="bg-layer">
+    <div class="mesh-gradient"></div>
+  </div>
+  <canvas id="particle-canvas"></canvas>
+
+  <!-- Navigation -->
+  <nav class="navbar" role="navigation" aria-label="Main navigation">
+    <div class="container">
+      <div class="navbar-logo">
+        <span>VideoLoom</span>
+        <div class="navbar-links">
+          <a href="#features" data-i18n="nav.features">Features</a>
+          <a href="#faq" data-i18n="nav.faq">FAQ</a>
+        </div>
+      </div>
+      <div class="navbar-actions">
+        <button class="btn btn-lang" id="langToggle" aria-label="Switch language">中文</button>
+        <button class="btn btn-nav" data-i18n="nav.download">Download</button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Main Content -->
+  <main>
+
+    <!-- Hero Section -->
+    <section class="hero">
+      <div class="container">
+        <div class="hero-content">
+          <div class="hero-badge">
+            <span class="dot"></span>
+            <span class="font-label-mono" data-i18n="hero.badge">Optimized for macOS Sequoia &amp; Sonoma</span>
+          </div>
+
+          <h1 class="font-headline-display hero-title" data-i18n="hero.title">
+            The Native Way to Record Your Screen.
+          </h1>
+
+          <p class="font-body-lg hero-subtitle" data-i18n="hero.subtitle">
+            Experience pixel-perfect capture with the lightweight power of ScreenCaptureKit. Built for performance, designed for macOS.
+          </p>
+
+          <div class="hero-cta">
+            <a href="https://github.com/h-k-c/videoloom/releases/latest" class="btn btn-primary-hero">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="7 10 12 15 17 10"/>
+                <line x1="12" y1="15" x2="12" y2="3"/>
+              </svg>
+              <span data-i18n="hero.cta">Download for macOS</span>
+            </a>
+            <p class="hero-price">$9.99 · <span data-i18n="hero.pricing">One-time purchase</span> · <span data-i18n="hero.trial">Free trial included</span></p>
+          </div>
+        </div>
+
+        <div class="hero-visual">
+          <div class="hero-visual-inner">
+            <div class="desktop-mockup">
+              <img
+                src="https://lh3.googleusercontent.com/aida-public/AB6AXuAHmybirnF1IZmfh0qvJCBrHTGePD9c2ozUfM5DRvi0f-ldlBvH_J-7qqxZkJjAxoBhpuM5dUaSiZnehGVhs0Nliiy8rofTMg7sL9G3S-8Tqg7akrFr7icFTNK5E9AHChCuQB-PBhTJj-L7mp-NoEaEki5mbvFdNQQkTkMQfQL-XpaAxDJPwufqkw95cshFjBeBdnR6tgY3R-qGytQofXJqiYPzaSAfNShszs7mUy7WNndpnkVMlI40vRUP5SYP4ixaPACsYrOODnw"
+                alt="VideoLoom desktop recording interface"
+                loading="eager"
+              />
+              <div class="camera-bubble">
+                <img
+                  src="https://lh3.googleusercontent.com/aida-public/AB6AXuDduHr6lhy-1kWe_UPvcE7d54cM_eASY7eXkkmUp-sI8aX4doD0ECsH49K9KLbh5qxmJROoR3wLIyDdfbZiWmnsq1QYf_kyg8_hhLmSWW_BT_FYoPkMvcClZMvgciXhxfaFHqfaPbYOrcdNFbj63R_nzaq-L9otV-QWNFJ-Xl4TA6xV_l5LlAv11FexQU5zICG7Ehu3zPmmXl46RdXhw9weV0wgQpA4Ktp04z7C4HGiZoz14IiAgLGBrCyxbqy6YmbK7I6Ur-ldvQQ"
+                  alt="Camera preview bubble"
+                  loading="eager"
+                />
+              </div>
+            </div>
+            <div class="hero-glow"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Features Section -->
+    <section class="section section-features" id="features">
+      <div class="container">
+        <div class="features-header">
+          <h2 class="font-headline-lg" data-i18n="features.title">Native features, zero bloat.</h2>
+          <p class="font-body-md" data-i18n="features.subtitle">
+            VideoLoom leverages Apple's latest frameworks to deliver high-quality recordings without taxing your CPU.
+          </p>
+        </div>
+
+        <div class="features-grid">
+          <!-- Feature 1: Flexible Capture -->
+          <div class="feature-card">
+            <div class="feature-card-header">
+              <div class="feature-icon">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+                  <line x1="3" y1="9" x2="21" y2="9"/>
+                  <line x1="9" y1="21" x2="9" y2="9"/>
+                </svg>
+              </div>
+              <h3 class="font-headline-md" data-i18n="features.f1.title">Flexible Capture</h3>
+              <p data-i18n="features.f1.desc">Capture specific windows or precise custom regions with pixel-perfect accuracy.</p>
+            </div>
+            <div class="feature-card-media">
+              <img
+                src="https://lh3.googleusercontent.com/aida-public/AB6AXuA4qlVOFssv5-LhBEYju1d98FHUeUrXAE2aSZR4yWFK5li_7DzM2gys-A5amxLjQYcAgHaGvxQyZeft0Mo5DIQfpKkriReKaVWbAGJeipEkMZB5uomdO_T5tItNTDNbpCYdeQZJzUb-Aw4pfr_L-Ygmgs3xId6jLljHjvEIue92fxjJS5lgx-Ydr6q22fChCdCQE76y_Pk9PWpXkIQYj6xfiwwscS10QxfCCqLIDjNOyWSWFbGvrqUodmysu1QQ_hpdyKOso4H74VY"
+                alt="Capture toolbar interface"
+                loading="lazy"
+              />
+            </div>
+          </div>
+
+          <!-- Feature 2: Circular Bubble -->
+          <div class="feature-card">
+            <div class="feature-card-header">
+              <div class="feature-icon">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="8" r="5"/>
+                  <path d="M3 21v-2a7 7 0 0 1 7-7h4a7 7 0 0 1 7 7v2"/>
+                </svg>
+              </div>
+              <h3 class="font-headline-md" data-i18n="features.f2.title">Circular Bubble</h3>
+              <p data-i18n="features.f2.desc">Loom-style camera overlay that stays on top. Resize and move it anywhere while recording.</p>
+            </div>
+            <div class="feature-bubble-preview">
+              <div class="camera-demo">
+                <img
+                  src="https://lh3.googleusercontent.com/aida-public/AB6AXuDduHr6lhy-1kWe_UPvcE7d54cM_eASY7eXkkmUp-sI8aX4doD0ECsH49K9KLbh5qxmJROoR3wLIyDdfbZiWmnsq1QYf_kyg8_hhLmSWW_BT_FYoPkMvcClZMvgciXhxfaFHqfaPbYOrcdNFbj63R_nzaq-L9otV-QWNFJ-Xl4TA6xV_l5LlAv11FexQU5zICG7Ehu3zPmmXl46RdXhw9weV0wgQpA4Ktp04z7C4HGiZoz14IiAgLGBrCyxbqy6YmbK7I6Ur-ldvQQ"
+                  alt="Camera bubble preview"
+                  loading="lazy"
+                />
+              </div>
+            </div>
+          </div>
+
+          <!-- Feature 3: Dynamic Island -->
+          <div class="feature-card">
+            <div class="feature-card-header">
+              <div class="feature-icon">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="2" y="6" width="20" height="12" rx="2"/>
+                  <line x1="6" y1="10" x2="6" y2="14"/>
+                  <line x1="10" y1="10" x2="10" y2="14"/>
+                  <line x1="14" y1="10" x2="14" y2="14"/>
+                  <line x1="18" y1="10" x2="18" y2="14"/>
+                </svg>
+              </div>
+              <h3 class="font-headline-md" data-i18n="features.f3.title">Dynamic Island</h3>
+              <p data-i18n="features.f3.desc">Live recording status and controls integrated directly into the Dynamic Island on supported Macs.</p>
+            </div>
+            <div class="feature-card-media">
+              <img
+                src="https://lh3.googleusercontent.com/aida-public/AB6AXuB4smcfdldgyF6DET4WI5BNhkZrBgACiG3ZRocaMb7dSbcCEkloYvQaKrs1irx1HCU12rf1Ntzyt06YDVwhgF5q2c2KqcMTIrw6kUGFF394uS5e38ZtqK7u55M4hbO_xpAd50T8j2fnW5WkBFGBkSG737hftOvuYc54HSi621XeE9XpFjLi9To1mMzFZ0yfyT5Go_vcdh0F3dZFFgjUh8N_oixKDNp-slOSlDOa_xf350OTjSBiTYrKU3f3QkBWFKgnSp1u1kUJvDo"
+                alt="Dynamic Island recording status"
+                loading="lazy"
+              />
+            </div>
+          </div>
+
+          <!-- Feature 4: Seamless Save -->
+          <div class="feature-card">
+            <div class="feature-card-header">
+              <div class="feature-icon">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
+                  <polyline points="17 21 17 13 7 13 7 21"/>
+                  <polyline points="7 3 7 8 15 8"/>
+                </svg>
+              </div>
+              <h3 class="font-headline-md" data-i18n="features.f4.title">Seamless Save</h3>
+              <p data-i18n="features.f4.desc">Instant notifications when your recording is ready. Open directly from the prompt.</p>
+            </div>
+            <div class="feature-card-media">
+              <img
+                src="https://lh3.googleusercontent.com/aida-public/AB6AXuCm3Qqk0viRyfb8yize_UhwYTW6qRasaUKBFkRyHHWnblDwHnFXzjg3mTMzEbi7Z2xxMCzGSWuKNM0ayUolvMo-5IcxXlmLYV4XVr_knbDgHE1by_WI2KVV5el3OAt6f1AORcXk5igv4XEKgFuvR0lQd-EurJ0VzMwLpld5v29R7utg0HXNaq2qxCnXvklqzEPj7qDVBwnDI49-N-GUuE8Nza78T-SmSpaQFwIPhq10qzLay6pnh1qnh-DkieYXiXTlcGXzMBdRAxs"
+                alt="Save notification interface"
+                loading="lazy"
+              />
+            </div>
+          </div>
+
+          <!-- Feature 5: Hybrid Audio -->
+          <div class="feature-card">
+            <div class="feature-card-header">
+              <div class="feature-icon">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+                  <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                  <line x1="12" y1="19" x2="12" y2="23"/>
+                  <line x1="8" y1="23" x2="16" y2="23"/>
+                </svg>
+              </div>
+              <h3 class="font-headline-md" data-i18n="features.f5.title">Hybrid Audio</h3>
+              <p data-i18n="features.f5.desc">Record microphone and system audio simultaneously. Perfect for tutorials and demos.</p>
+            </div>
+            <div class="audio-visualizer">
+              <div class="audio-bar"></div>
+              <div class="audio-bar"></div>
+              <div class="audio-bar"></div>
+              <div class="audio-bar"></div>
+              <div class="audio-bar"></div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ Section -->
+    <section class="section section-alt" id="faq">
+      <div class="container">
+        <div class="faq-header">
+          <h2 class="font-headline-lg" data-i18n="faq.title">Frequently Asked Questions</h2>
+        </div>
+        <div class="faq-list">
+          <div class="faq-item">
+            <button class="faq-question">
+              <span data-i18n="faq.q1">Why restart after launch?</span>
+              <span class="faq-chevron">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="6 9 12 15 18 9"/>
+                </svg>
+              </span>
+            </button>
+            <div class="faq-answer font-body-md" data-i18n="faq.a1">
+              macOS requires Screen Recording permissions to be enabled in System Settings. For changes to take effect reliably with ScreenCaptureKit, a quick restart ensures the system processes are correctly hooked.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button class="faq-question">
+              <span data-i18n="faq.q2">Supported macOS versions?</span>
+              <span class="faq-chevron">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="6 9 12 15 18 9"/>
+                </svg>
+              </span>
+            </button>
+            <div class="faq-answer font-body-md" data-i18n="faq.a2">
+              VideoLoom supports macOS Ventura (13.0) and later, with full optimizations for macOS Sonoma (14.0) and Sequoia (15.0) to take advantage of the latest ScreenCaptureKit features.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button class="faq-question">
+              <span data-i18n="faq.q3">Where are files saved?</span>
+              <span class="faq-chevron">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="6 9 12 15 18 9"/>
+                </svg>
+              </span>
+            </button>
+            <div class="faq-answer font-body-md" data-i18n="faq.a3">
+              By default, recordings are saved to your <code>~/Movies/VideoLoom</code> folder. You can change the default output directory in the application settings.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CTA Section -->
+    <section class="cta-section">
+      <div class="container">
+        <div class="cta-card">
+          <h2 class="font-headline-lg" data-i18n="cta.title">Ready to start recording?</h2>
+          <p class="font-body-lg" data-i18n="cta.subtitle">
+            Join thousands of creators who use VideoLoom for their daily documentation and tutorials. Experience the native difference.
+          </p>
+          <p class="hero-price cta-price">$9.99 · <span data-i18n="hero.pricing">One-time purchase</span> · <span data-i18n="hero.trial">Free trial included</span></p>
+          <div class="cta-actions">
+            <a href="https://github.com/h-k-c/videoloom/releases/latest" class="btn btn-primary-hero">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="7 10 12 15 17 10"/>
+                <line x1="12" y1="15" x2="12" y2="3"/>
+              </svg>
+              <span data-i18n="cta.download">Download for macOS</span>
+            </a>
+            <a href="mailto:kopor0001@gmail.com" class="btn btn-outline">
+              <span data-i18n="cta.support">Contact Support</span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-brand">
+        <span>VideoLoom</span>
+        <p class="font-body-md" data-i18n="footer.tagline">&copy; 2024 VideoLoom. Designed for macOS.</p>
+      </div>
+      <div class="footer-links">
+        <a href="/privacy.html" data-i18n="footer.privacy">Privacy</a>
+        <a href="/terms.html" data-i18n="footer.terms">Terms</a>
+        <a href="/privacy.html#security" data-i18n="footer.security">Security</a>
+        <a href="mailto:kopor0001@gmail.com" data-i18n="footer.support">Support</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Scripts -->
+  <script src="js/script.js"></script>
+</body>
+</html>
