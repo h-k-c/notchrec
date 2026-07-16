@@ -18,6 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var cancellables = Set<AnyCancellable>()
     private var hiddenForIsland = false
     private var pendingPillShow: DispatchWorkItem?
+    private var appIsSetup = false
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         AppDelegate.shared = self
@@ -27,20 +28,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var activationWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        applyDisplayMode()
-
-        DispatchQueue.main.async {
-            for w in NSApp.windows where !(w is NSPanel) { w.close() }
-        }
-
-        NotificationService.requestAuthorization()
-        hotKey.register { [weak self] in self?.model.toggleRecording() }
-
-        // License check — show activation window if trial expired and not activated.
+        // License check — show activation window if not activated.
         LicenseManager.shared.checkAccess()
-        if LicenseManager.shared.showActivation {
-            showActivationWindow()
-        }
+
+        // Always observe activation state, even before unlocked.
         LicenseManager.shared.$showActivation
             .receive(on: RunLoop.main)
             .sink { [weak self] show in
@@ -49,6 +40,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             .store(in: &cancellables)
 
+        // When license becomes activated, kick off app setup.
+        LicenseManager.shared.$status
+            .receive(on: RunLoop.main)
+            .sink { [weak self] status in
+                if status == .activated { self?.setupApp() }
+            }
+            .store(in: &cancellables)
+
+        if LicenseManager.shared.showActivation {
+            showActivationWindow()
+        }
+        guard LicenseManager.shared.isUnlocked else { return }
+
+        setupApp()
+    }
+
+    // MARK: - App Setup
+
+    private func setupApp() {
+        guard !appIsSetup else { return }
+        appIsSetup = true
+        applyDisplayMode()
+
+        DispatchQueue.main.async { [weak self] in
+            for w in NSApp.windows where !(w is NSPanel) && w != self?.activationWindow {
+                w.close()
+            }
+        }
+
+        NotificationService.requestAuthorization()
+        hotKey.register { [weak self] in self?.model.toggleRecording() }
 
         // Observe display mode / screen target changes
         model.$settings
@@ -64,9 +86,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NotificationCenter.default
             .publisher(for: NSApplication.didChangeScreenParametersNotification)
             .receive(on: RunLoop.main)
-            .sink { [weak self] _ in
-                self?.handleScreenChange()
-            }
+            .sink { [weak self] _ in self?.handleScreenChange() }
             .store(in: &cancellables)
 
         // Sync pill visibility in pill mode
@@ -219,10 +239,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate(ignoringOtherApps: true)
     }
 
+    // MARK: - Reopen
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !LicenseManager.shared.isUnlocked {
+            showActivationWindow()
+        } else {
+            island.show()
+        }
+        return true
+    }
+
     // MARK: - Activation Window
 
     private func showActivationWindow() {
-        if let w = activationWindow, w.isVisible {
+        if let w = activationWindow {
             w.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
             return
@@ -232,8 +263,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         w.title = "Activate VideoLoom"
         w.styleMask = [.titled, .closable]
         w.isReleasedWhenClosed = false
-        w.center()
-        w.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
+        w.setFrame(NSRect(x: 0, y: 0, width: 400, height: 420), display: false)
+        // Center on the main screen (not external)
+        if let mainScreen = NSScreen.main {
+            w.setFrameOrigin(NSPoint(
+                x: mainScreen.frame.midX - w.frame.width / 2,
+                y: mainScreen.frame.midY - w.frame.height / 2
+            ))
+        } else {
+            w.center()
+        }
         activationWindow = w
         w.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
