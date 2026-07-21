@@ -335,7 +335,18 @@ public actor RecorderEngine {
 
     private func handleStreamError(_ error: Error) async {
         guard state == .recording else { return }
-        let message = "Capture stopped: \(error.localizedDescription)"
+        let e = error as NSError
+        let detail = "domain=\(e.domain) code=\(e.code) \(e.localizedDescription)"
+        // Write full error diagnostics to /tmp so we can identify the real cause.
+        let dump = """
+            [VideoLoom] Capture stopped at \(Date())
+            Error:   \(e.domain) code=\(e.code)
+            Desc:    \(e.localizedDescription)
+            Reason:  \(e.localizedFailureReason ?? "—")
+            Info:    \(e.userInfo)
+            """
+        try? dump.write(to: URL(fileURLWithPath: "/tmp/videoloom-crash.log"), atomically: true, encoding: .utf8)
+        let message = "Capture stopped: \(detail)"
         durationTicker?.cancel()
         durationTicker = nil
         cameraCapturer?.stop()
