@@ -25,6 +25,7 @@ struct VisualEffectBackground: NSViewRepresentable {
     private final class CapsuleEffectView: NSVisualEffectView {
         private var maskedHeight: CGFloat = -1
         private var stateObserver: NSKeyValueObservation?
+        private var isPinning = false   // guards against KVO → state set → KVO recursion
 
         override func layout() {
             super.layout()
@@ -58,17 +59,23 @@ struct VisualEffectBackground: NSViewRepresentable {
             // the system tries to dim the effect (happens when the window is
             // not key, which is always true for a .nonactivatingPanel).
             stateObserver = observe(\.state, options: [.new]) { [weak self] _, change in
+                guard let self, !self.isPinning else { return }
                 if change.newValue != .active {
-                    self?.state = .active
+                    self.isPinning = true
+                    self.state = .active
+                    self.isPinning = false
                 }
             }
             pinActive()
         }
 
         @objc private func pinActive() {
+            guard !isPinning else { return }
+            isPinning = true
             state = .active
             appearance = NSAppearance(named: .aqua)
             keepBackdropLayerAlive()
+            isPinning = false
         }
 
         private func keepBackdropLayerAlive() {
@@ -103,17 +110,10 @@ struct VisualEffectBackground: NSViewRepresentable {
 // MARK: - Pill glass modifier
 
 struct PillGlass: ViewModifier {
-    @ViewBuilder
     func body(content: Content) -> some View {
-        if #available(macOS 26.0, *) {
-            content
-                .glassEffect(.clear, in: Capsule(style: .continuous))
-                .contentShape(Capsule(style: .continuous))
-        } else {
-            content
-                .modifier(FrostedGlass())
-                .contentShape(Capsule(style: .continuous))
-        }
+        content
+            .modifier(FrostedGlass())
+            .contentShape(Capsule(style: .continuous))
     }
 }
 
@@ -121,74 +121,24 @@ extension View {
     func pillGlass() -> some View { modifier(PillGlass()) }
 }
 
-// MARK: - Frosted fallback (macOS < 26)
+// MARK: - Simple frosted blur
 
+/// A plain frosted-glass blur without the decorative liquid-glass layers
+/// (no top sheen, no whitewash, no multi-stop rim light).  Just the system
+/// `NSVisualEffectView` blur, a subtle border, and a soft shadow.
 private struct FrostedGlass: ViewModifier {
-    private enum FX {
-        static let whitewashOpacity: Double = 0.08
-        static let sheenTopOpacity: Double = 0.55
-        static let sheenMidOpacity: Double = 0.12
-        static let sheenMidStop: Double = 0.34
-        static let sheenEndStop: Double = 0.55
-        static let groundingStart: Double = 0.72
-        static let groundingOpacity: Double = 0.10
-        static let rimTopOpacity: Double = 0.95
-        static let rimMidOpacity: Double = 0.35
-        static let rimMidStop: Double = 0.30
-        static let rimFadeStop: Double = 0.60
-        static let rimBottomOpacity: Double = 0.10
-        static let rimLineWidth: CGFloat = 1.5
-        static let shadowAmbientOpacity: Double = 0.30
-        static let shadowAmbientRadius: CGFloat = 30
-        static let shadowAmbientY: CGFloat = 16
-        static let shadowContactOpacity: Double = 0.18
-        static let shadowContactRadius: CGFloat = 6
-        static let shadowContactY: CGFloat = 3
-    }
-
     func body(content: Content) -> some View {
         content
             .background(
-                ZStack {
-                    VisualEffectBackground()
-                    Color.white.opacity(FX.whitewashOpacity)
-                    LinearGradient(
-                        stops: [
-                            .init(color: .white.opacity(FX.sheenTopOpacity), location: 0.0),
-                            .init(color: .white.opacity(FX.sheenMidOpacity), location: FX.sheenMidStop),
-                            .init(color: .clear, location: FX.sheenEndStop),
-                        ],
-                        startPoint: .top, endPoint: .bottom
-                    )
-                    LinearGradient(
-                        stops: [
-                            .init(color: .clear, location: FX.groundingStart),
-                            .init(color: .black.opacity(FX.groundingOpacity), location: 1.0),
-                        ],
-                        startPoint: .top, endPoint: .bottom
-                    )
-                }
-                .allowsHitTesting(false)
+                VisualEffectBackground()
+                    .allowsHitTesting(false)
             )
             .overlay(
                 Capsule(style: .continuous)
-                    .strokeBorder(
-                        LinearGradient(
-                            stops: [
-                                .init(color: .white.opacity(FX.rimTopOpacity), location: 0.0),
-                                .init(color: .white.opacity(FX.rimMidOpacity), location: FX.rimMidStop),
-                                .init(color: .white.opacity(0.05), location: FX.rimFadeStop),
-                                .init(color: .black.opacity(FX.rimBottomOpacity), location: 1.0),
-                            ],
-                            startPoint: .top, endPoint: .bottom
-                        ),
-                        lineWidth: FX.rimLineWidth)
+                    .strokeBorder(.white.opacity(0.18), lineWidth: 0.5)
             )
             .clipShape(Capsule(style: .continuous))
-            .shadow(color: .black.opacity(FX.shadowAmbientOpacity),
-                    radius: FX.shadowAmbientRadius, x: 0, y: FX.shadowAmbientY)
-            .shadow(color: .black.opacity(FX.shadowContactOpacity),
-                    radius: FX.shadowContactRadius, x: 0, y: FX.shadowContactY)
+            .shadow(color: .black.opacity(0.15), radius: 12, y: 4)
     }
 }
 
