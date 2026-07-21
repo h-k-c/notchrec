@@ -282,13 +282,17 @@ final class RecorderViewModel: ObservableObject {
         }
         permissionMissing = nil; justFinished = false; diskWarningBytes = nil; paused = false
 
-        if deviceConfig.cameraEnabled {
-            syncCameraOverlay(forceShow: true)
-        }
+        // Resolve the camera device so the engine can run the camera through its
+        // own AVCaptureSession — a single session shared with the SCStream pipeline
+        // avoids the GPU contention that causes "Capture stopped" on macOS 26.
+        let cameraDevice = deviceConfig.cameraEnabled
+            ? cameras.first(where: { $0.id == deviceConfig.cameraID })
+            : nil
+
         let config = RecordingConfig(
             source: source, fps: settings.fps, codec: settings.codec, quality: settings.quality,
             resolution: settings.resolution, showsCursor: true, outputDirectory: settings.outputDirectory,
-            camera: nil, cameraBubble: settings.bubbleLayout,
+            camera: cameraDevice, cameraBubble: settings.bubbleLayout,
             microphone: deviceConfig.micEnabled ? microphones.first(where: { $0.id == deviceConfig.micID }) : nil,
             captureSystemAudio: deviceConfig.systemAudioEnabled
         )
