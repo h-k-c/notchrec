@@ -103,32 +103,80 @@ struct MicMeter: View {
 
 // MARK: - Menu chrome
 
-/// A source/device picker whose rich `icon` — including its trailing detail
-/// glyph or app icon — renders in full, with the pop-up `menu` overlaid invisibly
-/// so the whole icon stays the click target.
-///
-/// macOS keeps only the *first* element of a `Menu`'s custom label, which dropped
-/// every picker's trailing glyph when the `SourceIcon` was used as the label
-/// directly. Making the icon the base view and overlaying a clear-labelled menu
-/// sidesteps that entirely.
-struct IconMenu<Icon: View, MenuContent: View>: View {
+// MARK: - NSMenu dispatcher (global singleton — never deallocated)
+
+/// NSMenuItem.target is a weak reference, so the target must outlive menu tracking.
+/// A global singleton is the simplest guarantee.
+private final class MenuDispatcher: NSObject {
+    static let shared = MenuDispatcher()
+    private var actions: [String: () -> Void] = [:]
+
+    func register(id: String, action: @escaping () -> Void) { actions[id] = action }
+    func unregister(id: String) { actions[id] = nil }
+
+    @objc func fire(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String else { return }
+        actions[id]?()
+    }
+}
+
+// MARK: - Menu row data
+
+enum MenuRow {
+    case item(label: String, checked: Bool, icon: String? = nil, action: () -> Void)
+    case separator
+    case header(String)
+}
+
+// MARK: - IconMenu
+
+/// A source/device picker where `icon` is a plain `Button` (the entire icon IS the
+/// click target).  On click a native `NSMenu` pops up via a global singleton
+/// dispatcher — no SwiftUI `Menu`, no label-stripping, no weak-target issues.
+struct IconMenu<Icon: View>: View {
     var disabled: Bool
+    let rows: [MenuRow]
     @ViewBuilder var icon: Icon
-    @ViewBuilder var menu: MenuContent
 
     var body: some View {
-        icon
-            .overlay {
-                Menu {
-                    menu
-                } label: {
-                    Color.clear.contentShape(Rectangle())
+        Button {
+            showMenu()
+        } label: {
+            icon
+        }
+        .buttonStyle(.plain)
+        .disabled(disabled)
+        .opacity(disabled ? 0.4 : 1)
+    }
+
+    private func showMenu() {
+        guard !rows.isEmpty else { return }
+        let menu = NSMenu()
+        let dispatcher = MenuDispatcher.shared
+        for row in rows {
+            switch row {
+            case .separator:
+                menu.addItem(.separator())
+            case .header(let title):
+                let mi = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+                mi.isEnabled = false
+                menu.addItem(mi)
+            case .item(let label, let checked, let icon, let action):
+                let id = UUID().uuidString
+                dispatcher.register(id: id, action: action)
+                let mi = NSMenuItem(title: label, action: #selector(MenuDispatcher.fire(_:)), keyEquivalent: "")
+                mi.target = dispatcher
+                mi.state = checked ? .on : .off
+                mi.representedObject = id
+                if let sf = icon {
+                    mi.image = NSImage(systemSymbolName: sf, accessibilityDescription: nil)?
+                        .withSymbolConfiguration(.init(pointSize: 12, weight: .regular))
                 }
-                .menuStyle(.borderlessButton)
-                .menuIndicator(.hidden)
-                .disabled(disabled)
+                menu.addItem(mi)
             }
-            .opacity(disabled ? 0.4 : 1)
+        }
+        // Show at current mouse location (screen coords, view = nil).
+        menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
     }
 }
 

@@ -29,8 +29,12 @@ final class RecorderViewModel: ObservableObject {
             // Central sync point: the pill's menus mutate deviceConfig directly
             // (not via toggleCamera/selectCamera), so the overlay must react to
             // the config itself or those paths silently do nothing.
+            // Never start/stop the camera AVCaptureSession mid-recording —
+            // a second session on the same device can trigger a GPU resource
+            // conflict that kills the ScreenCaptureKit stream ("Capture stopped").
             if deviceConfig.cameraEnabled != oldValue.cameraEnabled
                 || deviceConfig.cameraID != oldValue.cameraID {
+                guard !isRecording else { return }
                 syncCameraOverlay()
             }
         }

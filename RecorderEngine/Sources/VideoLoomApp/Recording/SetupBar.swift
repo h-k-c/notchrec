@@ -107,21 +107,21 @@ struct SetupBar: View {
     // MARK: - Capture Modes
 
     private var screenMenu: some View {
-        IconMenu(disabled: model.displays.isEmpty) {
+        let rows: [MenuRow] = model.displays.map { d in
+            .item(label: "\(d.name) · \(d.width)×\(d.height)",
+                  checked: model.sourceSelection.kind == .display && model.sourceSelection.displayID == d.id,
+                  icon: deviceGlyph(d.name, fallback: "display"),
+                  action: {
+                      model.sourceSelection.kind = .display
+                      model.sourceSelection.displayID = d.id
+                  })
+        }
+        return IconMenu(disabled: model.displays.isEmpty, rows: rows) {
             SourceIcon(systemName: "display",
                        detailGlyph: model.sourceSelection.kind == .display ? deviceGlyph(selectedDisplayName, fallback: "display") : nil,
                        accent: Theme.blue,
                        isActive: model.sourceSelection.kind == .display,
                        restAccent: true)
-        } menu: {
-            ForEach(model.displays) { d in
-                Button {
-                    model.sourceSelection.kind = .display
-                    model.sourceSelection.displayID = d.id
-                } label: { iconRow("\(d.name) · \(d.width)×\(d.height)",
-                                   on: model.sourceSelection.kind == .display && model.sourceSelection.displayID == d.id,
-                                   glyph: deviceGlyph(d.name, fallback: "display")) }
-            }
         }
         .help(L.setupScreenLabel(selectedDisplayName ?? L.setupBuiltin))
     }
@@ -144,28 +144,30 @@ struct SetupBar: View {
     // MARK: - Device Pickers
 
     private var cameraMenu: some View {
-        IconMenu(disabled: model.cameras.isEmpty) {
+        var rows: [MenuRow] = [
+            .item(label: L.setupCameraOff, checked: !model.deviceConfig.cameraEnabled, icon: "video.slash.fill",
+                  action: { model.deviceConfig.cameraEnabled = false })
+        ]
+        for c in model.cameras {
+            rows.append(.item(label: c.name,
+                              checked: model.deviceConfig.cameraEnabled && model.deviceConfig.cameraID == c.id,
+                              icon: deviceGlyph(c.name, fallback: "camera.fill"),
+                              action: {
+                                  model.deviceConfig.cameraID = c.id
+                                  model.deviceConfig.cameraEnabled = true
+                              }))
+        }
+        rows.append(.separator)
+        rows.append(.item(label: L.settingsBubble, checked: model.settings.cameraStyle == .bubble, icon: "circle.dashed",
+                          action: { model.settings.cameraStyle = .bubble }))
+        rows.append(.item(label: L.settingsCutout, checked: model.settings.cameraStyle == .cutout, icon: "person.and.background.dotted",
+                          action: { model.settings.cameraStyle = .cutout }))
+
+        return IconMenu(disabled: model.cameras.isEmpty, rows: rows) {
             SourceIcon(systemName: model.deviceConfig.cameraEnabled ? "video.fill" : "video.slash.fill",
                        detailGlyph: model.deviceConfig.cameraEnabled ? deviceGlyph(selectedCameraName, fallback: "camera.fill") : nil,
                        accent: Theme.cyan,
                        isActive: model.deviceConfig.cameraEnabled)
-        } menu: {
-            Button { model.deviceConfig.cameraEnabled = false } label: { iconRow(L.setupCameraOff, on: !model.deviceConfig.cameraEnabled, glyph: "video.slash.fill") }
-            ForEach(model.cameras) { c in
-                Button {
-                    model.deviceConfig.cameraID = c.id
-                    model.deviceConfig.cameraEnabled = true
-                } label: { iconRow(c.name,
-                                   on: model.deviceConfig.cameraEnabled && model.deviceConfig.cameraID == c.id,
-                                   glyph: deviceGlyph(c.name, fallback: "camera.fill")) }
-            }
-            Divider()
-            Button { model.settings.cameraStyle = .bubble } label: {
-                iconRow(L.settingsBubble, on: model.settings.cameraStyle == .bubble, glyph: "circle.dashed")
-            }
-            Button { model.settings.cameraStyle = .cutout } label: {
-                iconRow(L.settingsCutout, on: model.settings.cameraStyle == .cutout, glyph: "person.and.background.dotted")
-            }
         }
         .help(L.setupCameraLabel(model.deviceConfig.cameraEnabled ? (selectedCameraName ?? L.setupDefault) : L.commonOff))
     }
@@ -175,25 +177,29 @@ struct SetupBar: View {
     private var soundMenu: some View {
         let micOn = model.deviceConfig.micEnabled
         let sysOn = model.deviceConfig.systemAudioEnabled
-        return IconMenu(disabled: model.microphones.isEmpty) {
+        var rows: [MenuRow] = [
+            .item(label: L.setupMicOff, checked: !micOn, icon: "mic.slash.fill",
+                  action: { model.deviceConfig.micEnabled = false })
+        ]
+        for m in model.microphones {
+            rows.append(.item(label: m.name,
+                              checked: micOn && model.deviceConfig.micID == m.id,
+                              icon: deviceGlyph(m.name, fallback: "mic.fill"),
+                              action: {
+                                  model.deviceConfig.micID = m.id
+                                  model.deviceConfig.micEnabled = true
+                              }))
+        }
+        rows.append(.separator)
+        rows.append(.item(label: L.setupSystemAudio, checked: sysOn,
+                          icon: sysOn ? "speaker.wave.2.fill" : "speaker.slash.fill",
+                          action: { model.deviceConfig.systemAudioEnabled.toggle() }))
+
+        return IconMenu(disabled: model.microphones.isEmpty, rows: rows) {
             SourceIcon(systemName: micOn ? "mic.fill" : (sysOn ? "speaker.wave.2.fill" : "mic.slash.fill"),
                        detailGlyph: micOn && sysOn ? "waveform" : nil,
                        accent: Theme.green,
                        isActive: micOn || sysOn)
-        } menu: {
-            Button { model.deviceConfig.micEnabled = false } label: { iconRow(L.setupMicOff, on: !micOn, glyph: "mic.slash.fill") }
-            ForEach(model.microphones) { m in
-                Button {
-                    model.deviceConfig.micID = m.id
-                    model.deviceConfig.micEnabled = true
-                } label: { iconRow(m.name,
-                                   on: micOn && model.deviceConfig.micID == m.id,
-                                   glyph: deviceGlyph(m.name, fallback: "mic.fill")) }
-            }
-            Divider()
-            Button { model.deviceConfig.systemAudioEnabled.toggle() } label: {
-                iconRow(L.setupSystemAudio, on: sysOn, glyph: sysOn ? "speaker.wave.2.fill" : "speaker.slash.fill")
-            }
         }
         .help(L.setupAudioLabel(micOn: micOn, sysOn: sysOn))
     }
@@ -271,35 +277,40 @@ private struct WindowAppMenu: View {
     @ObservedObject var model: RecorderViewModel
 
     var body: some View {
-        IconMenu(disabled: false) {
+        var rows: [MenuRow] = [.header(L.setupApps)]
+        if model.applications.isEmpty {
+            rows.append(.item(label: L.setupNoApps, checked: false, action: {}))
+        } else {
+            for a in model.applications {
+                rows.append(.item(label: "\(a.name) (\(a.windowCount))",
+                                  checked: model.sourceSelection.kind == .application && model.sourceSelection.appBundleID == a.id,
+                                  action: {
+                                      model.sourceSelection.kind = .application
+                                      model.sourceSelection.appBundleID = a.id
+                                  }))
+            }
+        }
+        rows.append(.separator)
+        rows.append(.header(L.setupWindows))
+        if model.windows.isEmpty {
+            rows.append(.item(label: L.setupNoWindows, checked: false, action: {}))
+        } else {
+            for w in model.windows {
+                rows.append(.item(label: windowLabel(w),
+                                  checked: model.sourceSelection.kind == .window && model.sourceSelection.windowID == w.id,
+                                  action: {
+                                      model.sourceSelection.kind = .window
+                                      model.sourceSelection.windowID = w.id
+                                  }))
+            }
+        }
+
+        return IconMenu(disabled: false, rows: rows) {
             SourceIcon(systemName: "macwindow.on.rectangle",
                        appIcon: currentIcon,
                        accent: Theme.purple,
                        isActive: isActive,
                        restAccent: true)
-        } menu: {
-            Section(L.setupApps) {
-                if model.applications.isEmpty { Text(L.setupNoApps) }
-                ForEach(model.applications) { a in
-                    Button {
-                        model.sourceSelection.kind = .application
-                        model.sourceSelection.appBundleID = a.id
-                    } label: { menuRow("\(a.name) (\(a.windowCount))",
-                                       on: model.sourceSelection.kind == .application && model.sourceSelection.appBundleID == a.id,
-                                       appImage: scaledIcon(a.id)) }
-                }
-            }
-            Section(L.setupWindows) {
-                if model.windows.isEmpty { Text(L.setupNoWindows) }
-                ForEach(model.windows) { w in
-                    Button {
-                        model.sourceSelection.kind = .window
-                        model.sourceSelection.windowID = w.id
-                    } label: { menuRow(windowLabel(w),
-                                       on: model.sourceSelection.kind == .window && model.sourceSelection.windowID == w.id,
-                                       appImage: scaledIcon(w.bundleID)) }
-                }
-            }
         }
         .help(L.setupWindowAppLabel(displayName ?? L.setupNone))
     }
@@ -328,27 +339,9 @@ private struct WindowAppMenu: View {
         }
     }
 
-    private func scaledIcon(_ bundleID: String?) -> NSImage? {
-        guard let img = appIcon(for: bundleID) else { return nil }
-        let copy = img.copy() as! NSImage
-        copy.size = NSSize(width: 16, height: 16)
-        copy.isTemplate = false
-        return copy
-    }
-
     private func windowLabel(_ w: WindowInfo) -> String {
         let title = w.title.isEmpty ? "Untitled" : w.title
         return w.appName.isEmpty ? title : "\(w.appName) · \(title)"
-    }
-
-    @ViewBuilder
-    private func menuRow(_ text: String, on: Bool, appImage: NSImage? = nil) -> some View {
-        Label {
-            if on { Text("\(text)  ") + Text(Image(systemName: "checkmark")) }
-            else { Text(text) }
-        } icon: {
-            if let appImage { Image(nsImage: appImage).renderingMode(.original) }
-        }
     }
 }
 

@@ -34,34 +34,39 @@ struct SourceIcon: View {
     }
 
     var body: some View {
-        HStack(spacing: 4) {
-            Image(systemName: systemName)
-                .font(.system(size: iconSize, weight: .semibold))
-                .foregroundStyle(glyphColor)
-            Group {
-                if let appIcon {
-                    Image(nsImage: appIcon)
-                        .resizable()
-                        .interpolation(.high)
-                        .frame(width: 15, height: 15)
-                } else if let detailGlyph {
-                    // A small colour-tinted tile so the device glyph reads as a
-                    // finished "icon block", matching the full-colour app icon.
-                    Image(systemName: detailGlyph)
-                        .font(.system(size: 9.5, weight: .bold))
-                        .foregroundStyle(.white)
-                        .frame(width: 16, height: 16)
-                        .background(
-                            RoundedRectangle(cornerRadius: 4.5, style: .continuous)
-                                .fill(accent.gradient)
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 4.5, style: .continuous)
-                                .strokeBorder(Color.white.opacity(0.25), lineWidth: 0.5)
-                        )
-                        // The tile springs in when it changes, rather than swapping hard.
-                        .id(detailGlyph)
-                        .transition(.scale(scale: 0.4).combined(with: .opacity))
+        // Wrap in ZStack so macOS Menu treats this as a single element and doesn't
+        // strip the trailing detail glyph / app icon (macOS keeps the first child
+        // only when a Menu label has multiple siblings).
+        ZStack {
+            HStack(spacing: 4) {
+                Image(systemName: systemName)
+                    .font(.system(size: iconSize, weight: .semibold))
+                    .foregroundStyle(glyphColor)
+                Group {
+                    if let appIcon {
+                        Image(nsImage: appIcon)
+                            .resizable()
+                            .interpolation(.high)
+                            .frame(width: 15, height: 15)
+                    } else if let detailGlyph {
+                        // A small colour-tinted tile so the device glyph reads as a
+                        // finished "icon block", matching the full-colour app icon.
+                        Image(systemName: detailGlyph)
+                            .font(.system(size: 9.5, weight: .bold))
+                            .foregroundStyle(.white)
+                            .frame(width: 16, height: 16)
+                            .background(
+                                RoundedRectangle(cornerRadius: 4.5, style: .continuous)
+                                    .fill(accent.gradient)
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 4.5, style: .continuous)
+                                    .strokeBorder(Color.white.opacity(0.25), lineWidth: 0.5)
+                            )
+                            // The tile springs in when it changes, rather than swapping hard.
+                            .id(detailGlyph)
+                            .transition(.scale(scale: 0.4).combined(with: .opacity))
+                    }
                 }
             }
         }
