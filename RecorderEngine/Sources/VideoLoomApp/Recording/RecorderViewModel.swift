@@ -46,8 +46,12 @@ final class RecorderViewModel: ObservableObject {
             // settings are also mutated from the pill's menus.
             settings.save()
             // Live-apply overlay appearance changes.
+            // Never rebuild the camera overlay mid-recording — a second
+            // AVCaptureSession on the same device conflicts with the
+            // ScreenCaptureKit stream and triggers "Capture stopped".
             if settings.cameraStyle != oldValue.cameraStyle
                 || settings.bubbleDiameterRatio != oldValue.bubbleDiameterRatio {
+                guard !isRecording else { return }
                 syncCameraOverlay()
             }
         }
