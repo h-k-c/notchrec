@@ -7,6 +7,7 @@ import SwiftUI
 /// for contrast. Edits `model.settings` and persists on change.
 struct SettingsView: View {
     @ObservedObject var model: RecorderViewModel
+    @ObservedObject private var lang = LanguageManager.shared
 
     var body: some View {
         // No ScrollView — the window sizes to the content's height so everything
@@ -22,13 +23,7 @@ struct SettingsView: View {
         .padding(.bottom, 18)
         .padding(.top, 10)            // just clear the traffic lights — no big empty band
         .frame(width: 380)
-        .background(
-            ZStack {
-                SettingsGlass()
-                Color.white.opacity(0.10)   // lift the frost lighter, Control-Center style
-            }
-            .ignoresSafeArea()
-        )
+        .background(.regularMaterial)
         .background(WindowConfigurator())
         .tint(Theme.blue)
         .preferredColorScheme(.light)
@@ -51,14 +46,21 @@ struct SettingsView: View {
             Spacer()
         }
         .padding(.horizontal, 2)
+        .contentShape(Rectangle())
+        .gesture(
+            DragGesture()
+                .onChanged { _ in
+                    NSApp.keyWindow?.performDrag(with: NSApp.currentEvent ?? NSEvent())
+                }
+        )
     }
 
     // MARK: - Output
 
     private var outputCard: some View {
-        SettingsCard(title: "保存位置", color: Theme.screen) {
+        SettingsCard(title: L.settingsSaveLocation, color: Theme.screen) {
             VStack(alignment: .leading, spacing: 8) {
-                Text("录制文件保存到")
+                Text(L.settingsSaveTo)
                     .font(.caption).foregroundStyle(.secondary)
                 HStack(spacing: 10) {
                     // The current folder, in a recessed glass field.
@@ -80,7 +82,7 @@ struct SettingsView: View {
                             .strokeBorder(.white.opacity(0.45), lineWidth: 1)
                     )
 
-                    Button("选择…", action: chooseFolder)
+                    Button(L.settingsChoose, action: chooseFolder)
                         .buttonStyle(GlassButtonStyle(accent: Theme.screen))
                 }
             }
@@ -90,22 +92,22 @@ struct SettingsView: View {
     // MARK: - Video
 
     private var videoCard: some View {
-        SettingsCard(title: "视频", color: Theme.video) {
+        SettingsCard(title: L.settingsVideo, color: Theme.video) {
             VStack(alignment: .leading, spacing: 12) {
-                settingRow("编码") {
+                settingRow(L.settingsCodec) {
                     GlassSegmented(options: [("H.264", false), ("HEVC", true)],
                                    selection: $model.settings.codecIsHEVC, accent: Theme.video)
                 }
-                settingRow("质量") {
+                settingRow(L.settingsQuality) {
                     GlassSegmented(
-                        options: [("省空间", VideoQuality.economy), ("均衡", .balanced), ("高质量", .high)],
+                        options: [(L.settingsQualityEconomy, VideoQuality.economy), (L.settingsQualityBalanced, .balanced), (L.settingsQualityHigh, .high)],
                         selection: $model.settings.quality, accent: Theme.video)
                 }
-                settingRow("分辨率") {
-                    GlassSegmented(options: [("原始", 1.0), ("75%", 0.75), ("50%", 0.5)],
+                settingRow(L.settingsResolution) {
+                    GlassSegmented(options: [(L.settingsResolutionOriginal, 1.0), ("75%", 0.75), ("50%", 0.5)],
                                    selection: $model.settings.scale, accent: Theme.video)
                 }
-                settingRow("帧率") {
+                settingRow(L.settingsFrameRate) {
                     HStack(spacing: 8) {
                         Spacer()
                         Text("\(model.settings.fps) fps")
@@ -120,16 +122,16 @@ struct SettingsView: View {
     // MARK: - Camera bubble
 
     private var bubbleCard: some View {
-        SettingsCard(title: "摄像头浮窗", color: Theme.audio) {
+        SettingsCard(title: L.settingsCameraOverlay, color: Theme.audio) {
             VStack(alignment: .leading, spacing: 8) {
-                settingRow("样式") {
+                settingRow(L.settingsStyle) {
                     GlassSegmented(
-                        options: [("圆形气泡", CameraStyle.bubble), ("人像抠图", .cutout)],
+                        options: [(L.settingsBubble, CameraStyle.bubble), (L.settingsCutout, .cutout)],
                         selection: $model.settings.cameraStyle, accent: Theme.audio)
                 }
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
-                        Text("大小").font(.system(size: 13, weight: .medium))
+                        Text(L.settingsSize).font(.system(size: 13, weight: .medium))
                         Spacer()
                         Text("\(Int(model.settings.bubbleDiameterRatio * 100))%")
                             .font(.caption).foregroundStyle(.secondary)
@@ -137,7 +139,7 @@ struct SettingsView: View {
                     Slider(value: $model.settings.bubbleDiameterRatio, in: 0.10...0.30)
                         .tint(Theme.audio)
                 }
-                Text("录制时可将摄像头浮窗拖到屏幕任意位置。")
+                Text(L.settingsCameraOverlayHint)
                     .font(.caption2).foregroundStyle(.secondary)
             }
         }
@@ -146,31 +148,39 @@ struct SettingsView: View {
     // MARK: - General
 
     private var generalCard: some View {
-        SettingsCard(title: "录制", color: Theme.screen) {
+        SettingsCard(title: L.settingsRecording, color: Theme.screen) {
             VStack(alignment: .leading, spacing: 12) {
-                settingRow("显示模式") {
+                settingRow(L.settingsDisplayMode) {
                     GlassSegmented(
-                        options: [("灵动岛", IslandDisplayMode.notch), ("药丸", .pill)],
+                        options: [(L.settingsDynamicIsland, IslandDisplayMode.notch), (L.settingsPill, .pill)],
                         selection: $model.settings.islandDisplayMode, accent: Theme.screen)
                 }
                 if model.settings.islandDisplayMode == .notch, hasExternalScreen {
-                    settingRow("显示在") {
+                    settingRow(L.settingsShowOn) {
                         GlassSegmented(
-                            options: [("内建屏", IslandScreenTarget.builtin), ("外接屏", .external)],
+                            options: [(L.settingsBuiltin, IslandScreenTarget.builtin), (L.settingsExternal, .external)],
                             selection: $model.settings.islandScreenTarget, accent: Theme.screen)
                     }
+                    .transition(.opacity.combined(with: .move(edge: .top)))
                 }
-                settingRow("倒计时") {
-                    GlassSegmented(options: [("关闭", false), ("3-2-1", true)],
+                settingRow(L.settingsCountdown) {
+                    GlassSegmented(options: [(L.settingsOff, false), (L.settingsCountdown321, true)],
                                    selection: $model.settings.countdownEnabled, accent: Theme.screen)
                 }
-                settingRow("导出音频") {
-                    GlassSegmented(options: [("关闭", false), (".m4a", true)],
+                settingRow(L.settingsExportAudio) {
+                    GlassSegmented(options: [(L.settingsOff, false), (".m4a", true)],
                                    selection: $model.settings.exportAudioFile, accent: Theme.screen)
                 }
-                Text("全局快捷键 ⌘⇧R 可随时开始 / 停止录制。")
+                // Language picker
+                settingRow(L.settingsLanguage) {
+                    GlassSegmented(
+                        options: LanguageManager.Language.allCases.map { ($0.displayName, $0) },
+                        selection: $lang.currentLanguage, accent: Theme.screen)
+                }
+                Text(L.settingsGlobalShortcut)
                     .font(.caption2).foregroundStyle(.secondary)
             }
+            .animation(.easeInOut(duration: 0.2), value: model.settings.islandDisplayMode)
         }
     }
 

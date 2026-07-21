@@ -6,6 +6,7 @@ import SwiftUI
 /// 1:1 reproduction of ping-island's VideoLoomIslandPanelView rendering.
 struct NotchView: View {
     @ObservedObject var viewModel: NotchViewModel
+    @ObservedObject private var lang = LanguageManager.shared
     @State private var isVisible: Bool = false
 
     private let cornerRadiusInsets = (
@@ -145,7 +146,7 @@ struct NotchView: View {
                 Image(systemName: "checkmark.circle.fill")
                     .font(.system(size: 10, weight: .bold))
                     .foregroundStyle(.green)
-                Text("已保存")
+                Text(L.notchSaved)
                     .font(.custom("AvenirNextCondensed-Medium", size: 10.4))
                     .foregroundStyle(.white.opacity(0.82))
                     .lineLimit(1)
@@ -304,7 +305,7 @@ struct NotchView: View {
                 Image(systemName: "checkmark.circle.fill")
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(tintColor(.green))
-                Text("已保存")
+                Text(L.notchSaved)
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.9))
             }
@@ -321,10 +322,10 @@ struct NotchView: View {
 
             Spacer(minLength: 4)
 
-            finishedButton(icon: "folder.fill", label: "打开", tint: .blue) {
+            finishedButton(icon: "folder.fill", label: L.notchOpen, tint: .blue) {
                 viewModel.revealFile()
             }
-            finishedButton(icon: "checkmark.circle.fill", label: "完成", tint: .green) {
+            finishedButton(icon: "checkmark.circle.fill", label: L.notchDone, tint: .green) {
                 viewModel.dismissFinished()
             }
         }

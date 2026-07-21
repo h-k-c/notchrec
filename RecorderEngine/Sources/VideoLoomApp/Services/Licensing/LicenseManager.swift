@@ -54,13 +54,13 @@ enum LicenseStatus: Equatable {
     var label: String {
         switch self {
         case .notActivated:
-            return "请输入激活码以使用 VideoLoom"
+            return L.licenseNotActivated
         case .activating:
-            return "正在验证激活码…"
+            return L.licenseActivating
         case .activated:
-            return "已激活"
+            return L.licenseActivated
         case .licenseExpired:
-            return "许可证已过期，请续费或重新激活"
+            return L.licenseExpired
         case .error(let msg):
             return msg
         }
@@ -99,7 +99,7 @@ final class LicenseManager: ObservableObject {
 
     // MARK: - Published
 
-    @Published private(set) var status: LicenseStatus = .notActivated
+    @Published var status: LicenseStatus = .notActivated
 
     /// When true, AppDelegate shows the activation window.
     @Published var showActivation = false
@@ -146,7 +146,7 @@ final class LicenseManager: ObservableObject {
             let resp = try JSONDecoder().decode(LicenseEntity.self, from: data)
 
             guard resp.status == "active", let instanceID = resp.instance?.id else {
-                handleCreemError(data: data, fallback: "激活失败，请检查激活码是否正确")
+                handleCreemError(data: data, fallback: L.licenseActivationFailedCheckKey)
                 return
             }
 
@@ -158,14 +158,14 @@ final class LicenseManager: ObservableObject {
             }
 
             status = .activated
-            showActivation = false
+            // Keep window open — ActivationView shows success state with "Enter" button.
 
         } catch let error as URLError {
-            status = .error("无法连接激活服务器，请检查网络后重试")
+            status = .error(L.licenseCannotConnectServer)
             showActivation = true
             _ = error
         } catch {
-            status = .error("激活失败：\(error.localizedDescription)")
+            status = .error(L.licenseActivationFailed(error.localizedDescription))
             showActivation = true
         }
     }
@@ -207,7 +207,7 @@ final class LicenseManager: ObservableObject {
     private func handleOfflineGrace() async {
         guard let lastValidated = KeychainHelper.readDate(account: LicenseConfig.keychainLastValidated) else {
             await MainActor.run {
-                status = .error("需要联网验证许可证，请检查网络连接")
+                status = .error(L.licenseNeedInternet)
                 showActivation = true
             }
             return
@@ -216,7 +216,7 @@ final class LicenseManager: ObservableObject {
         let graceSeconds = Double(LicenseConfig.offlineGraceDays * 24 * 3600)
         if Date().timeIntervalSince(lastValidated) > graceSeconds {
             await MainActor.run {
-                status = .error("许可证验证已过期，请联网后重新打开应用")
+                status = .error(L.licenseVerificationExpired)
                 showActivation = true
             }
         }

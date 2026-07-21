@@ -91,6 +91,9 @@ final class MovieWriter: @unchecked Sendable {
             throw WriterError.cannotCreateWriter
         }
         self.writer = writer
+        // Write a movie fragment every 2 s so the file is playable up to the last
+        // completed fragment even if the process crashes before finishWriting().
+        writer.movieFragmentInterval = CMTime(value: 2, timescale: 1)
 
         let codecType: AVVideoCodecType = (codec == .hevc) ? .hevc : .h264
         let settings: [String: Any] = [

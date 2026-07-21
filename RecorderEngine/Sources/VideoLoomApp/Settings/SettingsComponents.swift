@@ -108,23 +108,25 @@ struct SettingsCard<Content: View>: View {
 
 // MARK: - Window glass + chrome
 
-/// Full-bleed light vibrancy behind the content (extends under the title bar via
-/// `ignoresSafeArea`), so the desktop blurs through bright and clear.
+/// Light frosted-glass backdrop — a fixed blur (`.withinWindow`) that doesn't
+/// composite the live desktop, so it's fast and looks consistent whether the
+/// window is focused or not.
 struct SettingsGlass: NSViewRepresentable {
     func makeNSView(context: Context) -> NSVisualEffectView {
         let v = NSVisualEffectView()
-        v.material = .underWindowBackground
-        v.blendingMode = .behindWindow
+        v.material = .hudWindow
+        v.blendingMode = .withinWindow
         v.state = .active
-        v.isEmphasized = true
-        v.appearance = NSAppearance(named: .aqua)   // light glass
+        v.appearance = NSAppearance(named: .aqua)
         return v
     }
     func updateNSView(_ nsView: NSVisualEffectView, context: Context) {}
 }
 
 /// Turns the host `NSWindow` into transparent, title-less chrome so the glass
-/// reads as one piece — no separate title-bar block.
+/// reads as one piece — no separate title-bar block. Window dragging is handled
+/// by a gesture on the header (see SettingsView.header), not by the background,
+/// so controls like Slider work normally.
 struct WindowConfigurator: NSViewRepresentable {
     func makeNSView(context: Context) -> NSView {
         let v = NSView()
@@ -136,7 +138,6 @@ struct WindowConfigurator: NSViewRepresentable {
             w.titleVisibility = .hidden
             w.titlebarSeparatorStyle = .none
             w.styleMask.insert(.fullSizeContentView)
-            w.isMovableByWindowBackground = true
             w.appearance = NSAppearance(named: .aqua)
         }
         return v

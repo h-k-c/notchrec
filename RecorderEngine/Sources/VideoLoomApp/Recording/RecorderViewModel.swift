@@ -178,7 +178,7 @@ final class RecorderViewModel: ObservableObject {
         config.cameraEnabled.toggle()
         if config.cameraEnabled {
             if cameras.isEmpty {
-                showError("未检测到摄像头设备，请确认权限已授权", autoClear: true)
+                showError(L.noCameraDetected, autoClear: true)
                 return
             }
             if config.cameraID == nil { config.cameraID = cameras.first?.id }
@@ -191,7 +191,7 @@ final class RecorderViewModel: ObservableObject {
         config.micEnabled.toggle()
         if config.micEnabled {
             if microphones.isEmpty {
-                showError("未检测到麦克风设备，请确认权限已授权", autoClear: true)
+                showError(L.noMicDetected, autoClear: true)
                 return
             }
             if config.micID == nil { config.micID = microphones.first?.id }
@@ -258,7 +258,7 @@ final class RecorderViewModel: ObservableObject {
 
     func start() async {
         guard LicenseManager.shared.isUnlocked else {
-            showError("请先激活 VideoLoom 后再录制", autoClear: true)
+            showError(L.licenseActivateBeforeRecording, autoClear: true)
             LicenseManager.shared.showActivation = true
             return
         }

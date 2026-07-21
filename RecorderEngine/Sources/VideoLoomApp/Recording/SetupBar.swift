@@ -14,6 +14,7 @@ private struct SideWidthsKey: PreferenceKey {
 
 struct SetupBar: View {
     @ObservedObject var model: RecorderViewModel
+    @ObservedObject private var lang = LanguageManager.shared
     @Binding var collapsed: Bool
     @State private var sideWidth: CGFloat = 0
 
@@ -87,7 +88,7 @@ struct SetupBar: View {
         ApertureOrb(diameter: Layout.collapsedWidth)
             .contentShape(Circle())
             .onTapGesture { collapsed = false }
-            .help("展开 VideoLoom")
+            .help(L.setupExpandVideoLoom)
     }
 
     private var collapseButton: some View {
@@ -100,7 +101,7 @@ struct SetupBar: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help("收起为小球")
+        .help(L.setupCollapseToOrb)
     }
 
     // MARK: - Capture Modes
@@ -122,7 +123,7 @@ struct SetupBar: View {
                                    glyph: deviceGlyph(d.name, fallback: "display")) }
             }
         }
-        .help("屏幕：\(selectedDisplayName ?? "Built-in")")
+        .help(L.setupScreenLabel(selectedDisplayName ?? L.setupBuiltin))
     }
 
     private var regionMenu: some View {
@@ -137,7 +138,7 @@ struct SetupBar: View {
         }
         .buttonStyle(.plain)
         .disabled(model.displays.isEmpty)
-        .help(model.sourceSelection.kind == .region ? "区域录制（点按重新框选）" : "框选录制区域")
+        .help(model.sourceSelection.kind == .region ? L.setupRegionReselect : L.setupSelectRegion)
     }
 
     // MARK: - Device Pickers
@@ -149,7 +150,7 @@ struct SetupBar: View {
                        accent: Theme.cyan,
                        isActive: model.deviceConfig.cameraEnabled)
         } menu: {
-            Button { model.deviceConfig.cameraEnabled = false } label: { iconRow("关闭摄像头", on: !model.deviceConfig.cameraEnabled, glyph: "video.slash.fill") }
+            Button { model.deviceConfig.cameraEnabled = false } label: { iconRow(L.setupCameraOff, on: !model.deviceConfig.cameraEnabled, glyph: "video.slash.fill") }
             ForEach(model.cameras) { c in
                 Button {
                     model.deviceConfig.cameraID = c.id
@@ -160,13 +161,13 @@ struct SetupBar: View {
             }
             Divider()
             Button { model.settings.cameraStyle = .bubble } label: {
-                iconRow("圆形气泡", on: model.settings.cameraStyle == .bubble, glyph: "circle.dashed")
+                iconRow(L.settingsBubble, on: model.settings.cameraStyle == .bubble, glyph: "circle.dashed")
             }
             Button { model.settings.cameraStyle = .cutout } label: {
-                iconRow("人像抠图", on: model.settings.cameraStyle == .cutout, glyph: "person.and.background.dotted")
+                iconRow(L.settingsCutout, on: model.settings.cameraStyle == .cutout, glyph: "person.and.background.dotted")
             }
         }
-        .help("摄像头：\(model.deviceConfig.cameraEnabled ? (selectedCameraName ?? "默认") : "关闭")")
+        .help(L.setupCameraLabel(model.deviceConfig.cameraEnabled ? (selectedCameraName ?? L.setupDefault) : L.commonOff))
     }
 
     /// Microphone picker and system-audio toggle in a single slot — both are
@@ -180,7 +181,7 @@ struct SetupBar: View {
                        accent: Theme.green,
                        isActive: micOn || sysOn)
         } menu: {
-            Button { model.deviceConfig.micEnabled = false } label: { iconRow("关闭麦克风", on: !micOn, glyph: "mic.slash.fill") }
+            Button { model.deviceConfig.micEnabled = false } label: { iconRow(L.setupMicOff, on: !micOn, glyph: "mic.slash.fill") }
             ForEach(model.microphones) { m in
                 Button {
                     model.deviceConfig.micID = m.id
@@ -191,17 +192,17 @@ struct SetupBar: View {
             }
             Divider()
             Button { model.deviceConfig.systemAudioEnabled.toggle() } label: {
-                iconRow("系统音频", on: sysOn, glyph: sysOn ? "speaker.wave.2.fill" : "speaker.slash.fill")
+                iconRow(L.setupSystemAudio, on: sysOn, glyph: sysOn ? "speaker.wave.2.fill" : "speaker.slash.fill")
             }
         }
-        .help("声音：麦克风\(micOn ? "开" : "关") · 系统音频\(sysOn ? "开" : "关")")
+        .help(L.setupAudioLabel(micOn: micOn, sysOn: sysOn))
     }
 
     private var gearMenu: some View {
         Menu {
-            Button("设置…") { openSettings() }
+            Button(L.setupSettings) { openSettings() }
             Divider()
-            Button("退出 VideoLoom") { NSApplication.shared.terminate(nil) }
+            Button(L.setupQuitVideoLoom) { NSApplication.shared.terminate(nil) }
         } label: {
             Image(systemName: "gearshape.fill")
                 .font(.system(size: 15, weight: .semibold))
@@ -210,7 +211,7 @@ struct SetupBar: View {
                 .contentShape(Rectangle())
         }
         .modifier(BareMenu(disabled: false))
-        .help("更多选项")
+        .help(L.setupMoreOptions)
     }
 
     // MARK: - Helpers
@@ -277,8 +278,8 @@ private struct WindowAppMenu: View {
                        isActive: isActive,
                        restAccent: true)
         } menu: {
-            Section("应用") {
-                if model.applications.isEmpty { Text("无应用") }
+            Section(L.setupApps) {
+                if model.applications.isEmpty { Text(L.setupNoApps) }
                 ForEach(model.applications) { a in
                     Button {
                         model.sourceSelection.kind = .application
@@ -288,8 +289,8 @@ private struct WindowAppMenu: View {
                                        appImage: scaledIcon(a.id)) }
                 }
             }
-            Section("窗口") {
-                if model.windows.isEmpty { Text("无窗口") }
+            Section(L.setupWindows) {
+                if model.windows.isEmpty { Text(L.setupNoWindows) }
                 ForEach(model.windows) { w in
                     Button {
                         model.sourceSelection.kind = .window
@@ -300,7 +301,7 @@ private struct WindowAppMenu: View {
                 }
             }
         }
-        .help("窗口 / 应用：\(displayName ?? "未选择")")
+        .help(L.setupWindowAppLabel(displayName ?? L.setupNone))
     }
 
     private var isActive: Bool {
@@ -417,6 +418,6 @@ private struct RecordButton: View {
                 circleScale = 1.05
             }
         }
-        .help(isRecording ? "停止录制" : "开始录制")
+        .help(isRecording ? L.setupStopRecording : L.setupStartRecording)
     }
 }

@@ -248,7 +248,7 @@ private final class SelectView: NSView {
     }
 
     private func drawHint() {
-        let text = "拖动选择录制区域    ·    Esc 取消"
+        let text = L.regionDragHint
         let attrs: [NSAttributedString.Key: Any] = [
             .font: NSFont.systemFont(ofSize: 15, weight: .semibold),
             .foregroundColor: NSColor.white,

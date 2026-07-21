@@ -228,7 +228,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let view = SettingsView(model: model)
         let hosting = NSHostingController(rootView: view)
         let w = NSWindow(contentViewController: hosting)
-        w.title = "VideoLoom 设置"
+        w.title = L.videoLoomSettings
         w.styleMask = [.titled, .closable]
         w.isReleasedWhenClosed = false
         w.center()

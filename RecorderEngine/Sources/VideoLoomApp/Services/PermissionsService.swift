@@ -25,9 +25,9 @@ enum PermissionsService {
 
     static func label(_ kind: Kind) -> String {
         switch kind {
-        case .screen: return "屏幕录制"
-        case .camera: return "摄像头"
-        case .microphone: return "麦克风"
+        case .screen: return L.permissionScreenRecording
+        case .camera: return L.permissionCamera
+        case .microphone: return L.permissionMicrophone
         }
     }
 

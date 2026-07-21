@@ -18,7 +18,7 @@ enum NotificationService {
         UNUserNotificationCenter.current().getNotificationSettings { settings in
             guard settings.authorizationStatus == .authorized else { return }
             let content = UNMutableNotificationContent()
-            content.title = "录制已保存"
+            content.title = L.recordingSaved
             content.body = name
             content.sound = .default
             let request = UNNotificationRequest(

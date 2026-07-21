@@ -60,7 +60,7 @@ private struct PillBanner: View {
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
             if isPermission {
-                Button("打开设置") { model.openPermissionSettings() }
+                Button(L.openSettings) { model.openPermissionSettings() }
                     .buttonStyle(.plain)
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.white)

@@ -91,7 +91,7 @@ struct RecordingBar: View {
             .font(.system(size: 14, weight: .semibold))
             .foregroundStyle(Theme.orange)
             .padding(.horizontal, 5)
-            .help("磁盘空间不足：剩余 \(bytes / 1_000_000) MB，即将自动停止")
+            .help(L.recordingLowDisk(bytes / 1_000_000))
     }
 
     // MARK: - Controls
@@ -164,7 +164,7 @@ struct FinishedBar: View {
             Image(systemName: "checkmark.circle")
                 .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(Theme.green)
-            Text("已保存").font(.system(size: 13)).foregroundStyle(Theme.inkDim)
+            Text(L.recordingSavedLabel).font(.system(size: 13)).foregroundStyle(Theme.inkDim)
             Text(model.lastOutput?.lastPathComponent ?? "recording.mp4")
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(Theme.ink)
@@ -186,7 +186,7 @@ struct FinishedBar: View {
 private struct FinishedOpenButton: View {
     let url: URL?
     var body: some View {
-        Button("打开文件") {
+        Button(L.recordingOpenFile) {
             if let url { NSWorkspace.shared.activateFileViewerSelecting([url]) }
         }
         .buttonStyle(.plain)
@@ -200,7 +200,7 @@ private struct FinishedOpenButton: View {
 private struct FinishedDismissButton: View {
     let action: () -> Void
     var body: some View {
-        Button("完成", action: action)
+        Button(L.recordingDone, action: action)
             .buttonStyle(.plain)
             .font(.system(size: 13))
             .foregroundStyle(Theme.inkDim)
