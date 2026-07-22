@@ -89,6 +89,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .sink { [weak self] _ in self?.handleScreenChange() }
             .store(in: &cancellables)
 
+        // Refresh source lists when app becomes active (covers reopen, wake, etc.)
+        NotificationCenter.default
+            .publisher(for: NSApplication.didBecomeActiveNotification)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                Task { @MainActor in await self?.model.refreshSources() }
+            }
+            .store(in: &cancellables)
+
         // Sync pill visibility in pill mode
         Publishers.CombineLatest(model.$state, model.$justFinished)
             .receive(on: RunLoop.main)
@@ -210,6 +219,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Re-apply notch mode when screens are connected or disconnected.
     private func handleScreenChange() {
+        // Refresh displays / windows / apps so the setup bar is never stale.
+        Task { @MainActor in await model.refreshSources() }
         guard model.settings.islandDisplayMode == .notch else { return }
         teardownNotchMode()
         setupNotchMode()

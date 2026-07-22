@@ -34,7 +34,16 @@ final class RecorderViewModel: ObservableObject {
             // conflict that kills the ScreenCaptureKit stream ("Capture stopped").
             if deviceConfig.cameraEnabled != oldValue.cameraEnabled
                 || deviceConfig.cameraID != oldValue.cameraID {
-                guard !isRecording else { return }
+                if isRecording {
+                    if deviceConfig.cameraEnabled {
+                        // Re-enable camera mid-recording: the SCStream has been
+                        // running long enough that a new AVCaptureSession is safe.
+                        syncCameraOverlay(forceShow: true)
+                    } else {
+                        cameraPreview.hide()
+                    }
+                    return
+                }
                 syncCameraOverlay()
             }
         }

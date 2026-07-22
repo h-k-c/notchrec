@@ -163,7 +163,7 @@ struct SetupBar: View {
         rows.append(.item(label: L.settingsCutout, checked: model.settings.cameraStyle == .cutout, icon: "person.and.background.dotted",
                           action: { model.settings.cameraStyle = .cutout }))
 
-        return IconMenu(disabled: model.cameras.isEmpty, rows: rows) {
+        return IconMenu(disabled: false, rows: rows) {
             SourceIcon(systemName: model.deviceConfig.cameraEnabled ? "video.fill" : "video.slash.fill",
                        detailGlyph: model.deviceConfig.cameraEnabled ? deviceGlyph(selectedCameraName, fallback: "camera.fill") : nil,
                        accent: Theme.cyan,
@@ -222,25 +222,6 @@ struct SetupBar: View {
 
     // MARK: - Helpers
 
-    @ViewBuilder
-    private func iconRow(_ text: String, on: Bool, appImage: NSImage? = nil, glyph: String? = nil) -> some View {
-        Label {
-            if on { Text("\(text)  ") + Text(Image(systemName: "checkmark")) }
-            else { Text(text) }
-        } icon: {
-            if let appImage { Image(nsImage: appImage).renderingMode(.original) }
-            else if let glyph { Image(systemName: glyph) }
-        }
-    }
-
-    private func menuIcon(_ bundleID: String?) -> NSImage? {
-        guard let img = appIcon(for: bundleID) else { return nil }
-        let copy = img.copy() as! NSImage
-        copy.size = NSSize(width: 16, height: 16)
-        copy.isTemplate = false
-        return copy
-    }
-
     private func windowLabel(_ w: WindowInfo) -> String {
         let title = w.title.isEmpty ? "Untitled" : w.title
         return w.appName.isEmpty ? title : "\(w.appName) · \(title)"
@@ -284,6 +265,7 @@ private struct WindowAppMenu: View {
             for a in model.applications {
                 rows.append(.item(label: "\(a.name) (\(a.windowCount))",
                                   checked: model.sourceSelection.kind == .application && model.sourceSelection.appBundleID == a.id,
+                                  appIcon: scaledIcon(a.id),
                                   action: {
                                       model.sourceSelection.kind = .application
                                       model.sourceSelection.appBundleID = a.id
@@ -298,6 +280,7 @@ private struct WindowAppMenu: View {
             for w in model.windows {
                 rows.append(.item(label: windowLabel(w),
                                   checked: model.sourceSelection.kind == .window && model.sourceSelection.windowID == w.id,
+                                  appIcon: scaledIcon(w.bundleID),
                                   action: {
                                       model.sourceSelection.kind = .window
                                       model.sourceSelection.windowID = w.id
@@ -337,6 +320,14 @@ private struct WindowAppMenu: View {
             return w.appName.isEmpty ? w.title : w.appName
         default: return nil
         }
+    }
+
+    private func scaledIcon(_ bundleID: String?) -> NSImage? {
+        guard let img = appIcon(for: bundleID) else { return nil }
+        let copy = img.copy() as! NSImage
+        copy.size = NSSize(width: 16, height: 16)
+        copy.isTemplate = false
+        return copy
     }
 
     private func windowLabel(_ w: WindowInfo) -> String {

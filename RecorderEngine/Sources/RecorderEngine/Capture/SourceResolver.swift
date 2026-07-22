@@ -12,16 +12,21 @@ enum SourceResolver {
 
     struct Resolved {
         let filter: SCContentFilter
+        /// Output pixel dimensions (even, H.264-safe).
         let width: Int
         let height: Int
-        /// Crop rect in the display's local points (top-left origin). Set only
-        /// for `.region`; `nil` means capture the filter's full content.
+        /// Dimensions passed to SCStreamConfiguration. Always = (width, height).
+        let streamWidth: Int
+        let streamHeight: Int
+        /// Sub-rect in display-local points (top-left origin). Set for `.region`
+        /// so SCStream crops natively; `nil` means capture the full filter output.
         let sourceRect: CGRect?
     }
 
     enum ResolveError: Error, CustomStringConvertible {
         case displayNotFound(CGDirectDisplayID)
         case windowNotFound(CGWindowID)
+        case windowOffScreen(CGWindowID)
         case applicationNotFound(String)
         case emptyRegion
 
@@ -29,6 +34,7 @@ enum SourceResolver {
             switch self {
             case .displayNotFound(let id): return "Display \(id) not found among shareable content"
             case .windowNotFound(let id): return "Window \(id) not found (closed or off-screen?)"
+            case .windowOffScreen(let id): return "Window \(id) is off-screen or minimized — cannot capture"
             case .applicationNotFound(let bid): return "Application \(bid) has no shareable windows"
             case .emptyRegion: return "Capture region is empty"
             }
@@ -51,19 +57,24 @@ enum SourceResolver {
             }
             let filter = SCContentFilter(display: display, excludingWindows: [])
             let (w, h) = displayPixelSize(display, resolution)
-            return Resolved(filter: filter, width: w, height: h, sourceRect: nil)
+            return Resolved(filter: filter, width: w, height: h,
+                          streamWidth: w, streamHeight: h,
+                          sourceRect: nil)
 
         case .window(let windowID):
             guard let window = content.windows.first(where: { $0.windowID == windowID }) else {
                 throw ResolveError.windowNotFound(windowID)
             }
+            guard window.isOnScreen else { throw ResolveError.windowOffScreen(windowID) }
             let filter = SCContentFilter(desktopIndependentWindow: window)
             let host = display(containing: window.frame, in: content.displays)
             let scale = host.map(backingScale(of:)) ?? 2
             let pixelW = Double(window.frame.width) * scale
             let pixelH = Double(window.frame.height) * scale
             let (w, h) = applyPolicy(width: pixelW, height: pixelH, resolution)
-            return Resolved(filter: filter, width: w, height: h, sourceRect: nil)
+            return Resolved(filter: filter, width: w, height: h,
+                          streamWidth: w, streamHeight: h,
+                          sourceRect: nil)
 
         case .application(let bundleID):
             // ScreenCaptureKit has no native "capture all windows of an app"
@@ -74,7 +85,7 @@ enum SourceResolver {
             // app's largest window via `desktopIndependentWindow:`. Multi-
             // window apps can use region mode as a fallback.
             let appWindows = content.windows.filter {
-                $0.owningApplication?.bundleIdentifier == bundleID
+                $0.owningApplication?.bundleIdentifier == bundleID && $0.isOnScreen
             }
             guard let window = appWindows.max(by: {
                 $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height
@@ -87,7 +98,9 @@ enum SourceResolver {
             let pixelW = Double(window.frame.width) * scale
             let pixelH = Double(window.frame.height) * scale
             let (w, h) = applyPolicy(width: pixelW, height: pixelH, resolution)
-            return Resolved(filter: filter, width: w, height: h, sourceRect: nil)
+            return Resolved(filter: filter, width: w, height: h,
+                          streamWidth: w, streamHeight: h,
+                          sourceRect: nil)
 
         case .region(let displayID, let rect):
             guard rect.width >= 1, rect.height >= 1 else { throw ResolveError.emptyRegion }
@@ -99,7 +112,13 @@ enum SourceResolver {
             let pixelW = Double(rect.width) * scale
             let pixelH = Double(rect.height) * scale
             let (w, h) = applyPolicy(width: pixelW, height: pixelH, resolution)
-            return Resolved(filter: filter, width: w, height: h, sourceRect: rect)
+            // sourceRect is in display-local points (top-left origin).
+            // config.width/height determine the output pixel size; SCStream
+            // scales the source rect to match. On a 2x display capturing at
+            // native resolution, w = rect.width * 2 → 2x pixel-for-point crop.
+            return Resolved(filter: filter, width: w, height: h,
+                          streamWidth: w, streamHeight: h,
+                          sourceRect: rect)
         }
     }
 

@@ -82,47 +82,24 @@ final class FrameCompositor: @unchecked Sendable {
     /// Composites a screen frame with an optional circular camera bubble.
     ///
     /// - Parameters:
-    ///   - screen: The captured screen frame.
+    ///   - screen: The captured screen frame (already cropped by SCStream).
     ///   - camera: Optional camera pixel buffer for the bubble overlay.
     ///   - layout: Bubble positioning layout.
-    ///   - cropRect: Optional crop rectangle in the screen's native coordinate
-    ///     space (origin bottom-left). When set, the output is cropped to this
-    ///     region before compositing. This is used for `.application` capture
-    ///     mode to remove the surrounding black bars.
     func composite(
         screen: CVPixelBuffer,
         camera: CVPixelBuffer?,
-        layout: BubbleLayout,
-        cropRect: CGRect? = nil
+        layout: BubbleLayout
     ) -> CVPixelBuffer? {
         // Cheap passthrough when there's no camera to overlay.
-        guard let camera else {
-            // Even without camera, apply crop if requested.
-            if let cropRect {
-                return cropToRect(screen, cropRect)
-            }
-            return screen
-        }
+        guard let camera else { return screen }
         guard let pool else { return nil }
 
         let outputRect = CGRect(origin: .zero, size: outputSize)
 
         // Screen scaled/translated to exactly fill the output.
-        var screenImage = CIImage(cvPixelBuffer: screen)
+        let screenImage = CIImage(cvPixelBuffer: screen)
         let screenExtent = screenImage.extent
         guard screenExtent.width > 0, screenExtent.height > 0 else { return nil }
-
-        // If a crop rect is provided, crop first (in screen's native coords,
-        // origin bottom-left), then scale the cropped region to fill output.
-        if let cropRect {
-            let ciCrop = CGRect(
-                x: cropRect.origin.x,
-                y: cropRect.origin.y,
-                width: cropRect.width,
-                height: cropRect.height
-            )
-            screenImage = screenImage.cropped(to: ciCrop)
-        }
 
         let filledScreen = screenImage
             .transformed(by: CGAffineTransform(scaleX: outputSize.width / screenImage.extent.width,
@@ -225,48 +202,5 @@ final class FrameCompositor: @unchecked Sendable {
         }
 
         return masked
-    }
-
-    // MARK: - Crop Helper
-
-    /// Crops a pixel buffer to `cropRect` (bottom-left origin) and returns a new
-    /// pooled buffer sized to the crop dimensions. Used for `.application`
-    /// capture where the raw SCStream output is full-display but we only want
-    /// the app's window bounding box.
-    private func cropToRect(_ screen: CVPixelBuffer, _ cropRect: CGRect) -> CVPixelBuffer? {
-
-        let image = CIImage(cvPixelBuffer: screen)
-        let extent = image.extent
-        guard extent.width > 0, extent.height > 0 else { return nil }
-
-        // Clamp crop rect to the image bounds.
-        let clamped = cropRect.intersection(extent)
-        guard !clamped.isEmpty else { return nil }
-
-        let cropped = image.cropped(to: clamped)
-
-        let cw = Int(clamped.width.rounded())
-        let ch = Int(clamped.height.rounded())
-        guard cw > 0, ch > 0 else { return nil }
-
-        // Create a temporary pool for the cropped size.
-        let attrs: [String: Any] = [
-            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
-            kCVPixelBufferWidthKey as String: cw,
-            kCVPixelBufferHeightKey as String: ch,
-            kCVPixelBufferIOSurfacePropertiesKey as String: [:],
-        ]
-        var tempPool: CVPixelBufferPool?
-        CVPixelBufferPoolCreate(kCFAllocatorDefault, nil, attrs as CFDictionary, &tempPool)
-        guard let p = tempPool else { return nil }
-
-        var out: CVPixelBuffer?
-        guard CVPixelBufferPoolCreatePixelBuffer(kCFAllocatorDefault, p, &out) == kCVReturnSuccess,
-              let buffer = out else {
-            return nil
-        }
-
-        context.render(cropped, to: buffer, bounds: CGRect(x: 0, y: 0, width: cw, height: ch), colorSpace: colorSpace)
-        return buffer
     }
 }

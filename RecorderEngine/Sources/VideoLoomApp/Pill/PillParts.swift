@@ -123,7 +123,7 @@ private final class MenuDispatcher: NSObject {
 // MARK: - Menu row data
 
 enum MenuRow {
-    case item(label: String, checked: Bool, icon: String? = nil, action: () -> Void)
+    case item(label: String, checked: Bool, icon: String? = nil, appIcon: NSImage? = nil, action: () -> Void)
     case separator
     case header(String)
 }
@@ -161,14 +161,16 @@ struct IconMenu<Icon: View>: View {
                 let mi = NSMenuItem(title: title, action: nil, keyEquivalent: "")
                 mi.isEnabled = false
                 menu.addItem(mi)
-            case .item(let label, let checked, let icon, let action):
+            case .item(let label, let checked, let icon, let appIcon, let action):
                 let id = UUID().uuidString
                 dispatcher.register(id: id, action: action)
                 let mi = NSMenuItem(title: label, action: #selector(MenuDispatcher.fire(_:)), keyEquivalent: "")
                 mi.target = dispatcher
                 mi.state = checked ? .on : .off
                 mi.representedObject = id
-                if let sf = icon {
+                if let img = appIcon {
+                    mi.image = img
+                } else if let sf = icon {
                     mi.image = NSImage(systemSymbolName: sf, accessibilityDescription: nil)?
                         .withSymbolConfiguration(.init(pointSize: 12, weight: .regular))
                 }

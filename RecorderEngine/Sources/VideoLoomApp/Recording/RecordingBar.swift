@@ -105,6 +105,17 @@ struct RecordingBar: View {
                 ScreenshotButton(thumbnail: model.shotThumbnail) { model.screenshot() }
                 // Stitch: edit → pencil
                 CircleControl(systemName: "pencil", active: model.annotating) { model.toggleAnnotate() }
+                // Camera toggle (off only during recording — starting a new
+                // AVCaptureSession mid-stream triggers GPU contention on macOS 26).
+                if model.deviceConfig.cameraEnabled {
+                    CircleControl(systemName: "video.fill", accent: Theme.cyan) {
+                        model.deviceConfig.cameraEnabled = false
+                    }
+                } else {
+                    CircleControl(systemName: "video.slash.fill") {
+                        model.deviceConfig.cameraEnabled = true
+                    }
+                }
             }
             // Stitch: close_fullscreen → arrow.down.right.and.arrow.up.left (expanded state)
             CircleControl(systemName: minimized ? "arrow.up.left.and.arrow.down.right" : "arrow.down.right.and.arrow.up.left") {

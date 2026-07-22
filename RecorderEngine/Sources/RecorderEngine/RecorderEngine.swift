@@ -144,23 +144,13 @@ public actor RecorderEngine {
             // Optional camera-bubble pipeline. When a camera is configured we
             // composite screen + circular camera per screen frame; otherwise the
             // screen sample buffers go straight to the writer (cheaper path).
-            // However, when a sourceRect is present (e.g. .application mode),
-            // we always need the compositor to crop the full-display frames
-            // down to the app's window bounding box.
-            let needsCrop = resolved.sourceRect != nil
+            // SCStream handles all cropping natively (sourceRect for region,
+            // desktopIndependentWindow for window/app) — no downstream crop needed.
             var compositor: FrameCompositor?
             var relay: CameraFrameRelay?
             var camera: CameraCapturer?
-            if config.camera != nil || needsCrop {
-                let cropOutputSize: CGSize
-                if needsCrop, let sr = resolved.sourceRect {
-                    let cw = Int(sr.width.rounded())
-                    let ch = Int(sr.height.rounded())
-                    cropOutputSize = CGSize(width: max(2, cw - (cw % 2)), height: max(2, ch - (ch % 2)))
-                } else {
-                    cropOutputSize = CGSize(width: w, height: h)
-                }
-                let frameCompositor = FrameCompositor(outputSize: cropOutputSize)
+            if config.camera != nil {
+                let frameCompositor = FrameCompositor(outputSize: CGSize(width: w, height: h))
                 let frameRelay = CameraFrameRelay()
                 if config.camera != nil {
                     let cameraCapturer = CameraCapturer { [frameRelay] pixelBuffer, _ in
@@ -187,14 +177,12 @@ public actor RecorderEngine {
             }
 
             let bubble = config.cameraBubble
-            let cropRect = resolved.sourceRect
-            let onSample: @Sendable (CMSampleBuffer) -> Void = { [writer, compositor, relay, bubble, cropRect] sampleBuffer in
+            let onSample: @Sendable (CMSampleBuffer) -> Void = { [writer, compositor, relay, bubble] sampleBuffer in
                 if let compositor, let relay {
                     guard let screen = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
                     let pts = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
                     if let composited = compositor.composite(
-                        screen: screen, camera: relay.current(), layout: bubble,
-                        cropRect: cropRect
+                        screen: screen, camera: relay.current(), layout: bubble
                     ) {
                         writer.appendComposited(composited, pts: pts)
                     }

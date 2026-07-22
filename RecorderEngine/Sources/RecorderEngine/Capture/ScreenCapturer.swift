@@ -9,10 +9,6 @@ import ScreenCaptureKit
 /// configures and drives the stream from a `SourceResolver.Resolved`.
 final class ScreenCapturer: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendable {
 
-    /// Resolved output pixel dimensions, set once `start` configures the stream.
-    private(set) var outputWidth = 0
-    private(set) var outputHeight = 0
-
     /// Number of frames SCStream may buffer before dropping. Enough headroom to
     /// absorb brief encoder stalls without over-allocating memory.
     private static let streamQueueDepth = 6
@@ -46,12 +42,9 @@ final class ScreenCapturer: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
     ) async throws {
         self.onStreamError = onError
 
-        outputWidth = resolved.width
-        outputHeight = resolved.height
-
         let config = SCStreamConfiguration()
-        config.width = resolved.width
-        config.height = resolved.height
+        config.width = resolved.streamWidth
+        config.height = resolved.streamHeight
         config.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(max(fps, 1)))
         config.pixelFormat = kCVPixelFormatType_32BGRA
         // Capture in Display P3 so wide-gamut screen content keeps its
@@ -60,7 +53,6 @@ final class ScreenCapturer: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
         config.colorSpaceName = CGColorSpace.displayP3
         config.showsCursor = showsCursor
         config.queueDepth = Self.streamQueueDepth
-        // Region capture crops to a sub-rect of the display content.
         if let sourceRect = resolved.sourceRect {
             config.sourceRect = sourceRect
         }
