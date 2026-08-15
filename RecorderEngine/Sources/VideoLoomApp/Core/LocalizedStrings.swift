@@ -228,6 +228,10 @@ enum L {
         loc(en: "Bubble", zh: "圆形气泡")
     }
 
+    static var settingsRect: String {
+        loc(en: "Rectangle", zh: "圆角矩形")
+    }
+
     static var settingsCutout: String {
         loc(en: "Cutout", zh: "人像抠图")
     }

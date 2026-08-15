@@ -13,6 +13,8 @@ import Vision
 /// Two styles:
 /// - `.bubble`: circular Loom-style preview (`AVCaptureVideoPreviewLayer`, no
 ///   data output — the engine records the screen and never touches the camera).
+/// - `.rect`: rounded-rectangle preview — the camera fills the whole window
+///   edge to edge with soft corners, for an immersive full-frame look.
 /// - `.cutout`: the person is segmented from the camera background per frame
 ///   (Vision) and shown with no frame or border, like macOS Presenter Overlay.
 @MainActor
@@ -84,6 +86,19 @@ final class CameraPreviewController {
             let bubble = CircularBubbleView(frame: NSRect(x: 0, y: 0, width: diameter, height: diameter))
             bubble.install(previewLayer: preview)
             content = bubble
+            size = NSSize(width: diameter, height: diameter)
+
+        case .rect:
+            let preview = AVCaptureVideoPreviewLayer(session: session)
+            preview.videoGravity = .resizeAspectFill
+            // Selfie-mirror, matching the natural way people expect to see themselves.
+            if let connection = preview.connection, connection.isVideoMirroringSupported {
+                connection.automaticallyAdjustsVideoMirroring = false
+                connection.isVideoMirrored = true
+            }
+            let rect = RoundedRectCameraView(frame: NSRect(x: 0, y: 0, width: diameter, height: diameter))
+            rect.install(previewLayer: preview)
+            content = rect
             size = NSSize(width: diameter, height: diameter)
 
         case .cutout:
@@ -298,6 +313,47 @@ private final class CircularBubbleView: NSView {
 
     private func layoutCircle() {
         let radius = min(bounds.width, bounds.height) / 2
+        layer?.cornerRadius = radius
+        layer?.borderWidth = 2
+        layer?.borderColor = NSColor.white.withAlphaComponent(0.55).cgColor
+        previewLayer?.frame = bounds
+        previewLayer?.cornerRadius = radius
+        previewLayer?.masksToBounds = true
+    }
+}
+
+/// Layer-backed rounded-rectangle container for the immersive camera style:
+/// the video fills the whole window edge to edge (no dead space) and is
+/// clipped by soft squircle-like corners, with the same hairline ring as the
+/// bubble so the overlay stays legible on any background.
+private final class RoundedRectCameraView: NSView {
+    /// Corner radius as a fraction of the side length — a soft squircle.
+    private static let cornerFraction: CGFloat = 0.22
+
+    private var previewLayer: AVCaptureVideoPreviewLayer?
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        wantsLayer = true
+        layer?.masksToBounds = true
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    func install(previewLayer: AVCaptureVideoPreviewLayer) {
+        self.previewLayer = previewLayer
+        previewLayer.frame = bounds
+        layer?.addSublayer(previewLayer)
+        layoutRect()
+    }
+
+    override func layout() {
+        super.layout()
+        layoutRect()
+    }
+
+    private func layoutRect() {
+        let radius = min(bounds.width, bounds.height) * Self.cornerFraction
         layer?.cornerRadius = radius
         layer?.borderWidth = 2
         layer?.borderColor = NSColor.white.withAlphaComponent(0.55).cgColor

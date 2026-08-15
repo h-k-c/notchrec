@@ -160,6 +160,8 @@ struct SetupBar: View {
         rows.append(.separator)
         rows.append(.item(label: L.settingsBubble, checked: model.settings.cameraStyle == .bubble, icon: "circle.dashed",
                           action: { model.settings.cameraStyle = .bubble }))
+        rows.append(.item(label: L.settingsRect, checked: model.settings.cameraStyle == .rect, icon: "rectangle.roundedtop",
+                          action: { model.settings.cameraStyle = .rect }))
         rows.append(.item(label: L.settingsCutout, checked: model.settings.cameraStyle == .cutout, icon: "person.and.background.dotted",
                           action: { model.settings.cameraStyle = .cutout }))
 

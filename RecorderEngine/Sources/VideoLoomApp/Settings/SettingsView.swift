@@ -126,7 +126,7 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 8) {
                 settingRow(L.settingsStyle) {
                     GlassSegmented(
-                        options: [(L.settingsBubble, CameraStyle.bubble), (L.settingsCutout, .cutout)],
+                        options: [(L.settingsBubble, CameraStyle.bubble), (L.settingsRect, .rect), (L.settingsCutout, .cutout)],
                         selection: $model.settings.cameraStyle, accent: Theme.audio)
                 }
                 VStack(alignment: .leading, spacing: 4) {
