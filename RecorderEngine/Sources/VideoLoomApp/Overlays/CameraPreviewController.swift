@@ -1,7 +1,6 @@
 import AppKit
 @preconcurrency import AVFoundation
 import CoreImage.CIFilterBuiltins
-import CoreMedia
 import Foundation
 import RecorderEngine
 import Vision
@@ -101,10 +100,12 @@ final class CameraPreviewController {
             }
             // The window IS the video: borderless, shadowless, no glass
             // background — just the camera frame clipped by big rounded
-            // corners. Sized to the camera's real aspect ratio so nothing
-            // is cropped (16:9 stays 16:9).
+            // corners. Window is 4:3 (chosen over 16:9 so it isn't a wide
+            // bar): a 16:9 feed fills it via aspect-fill, trimming a little
+            // off each side of the frame (~12% per side, face slightly
+            // larger) — a deliberate trade-off, not a bug.
             let borderless = BorderlessCameraView(videoWidth: diameter,
-                                                  aspectRatio: Self.videoAspect(for: device))
+                                                  aspectRatio: 4.0 / 3.0)
             borderless.install(previewLayer: preview)
             content = borderless
             size = borderless.windowSize
@@ -195,14 +196,6 @@ final class CameraPreviewController {
 
     // MARK: - Helpers
 
-    /// The camera's native aspect ratio (width / height) from its active
-    /// format — 16:9 for most webcams. Used to size the lens card so the
-    /// preview needs no crop. Falls back to 16:9 if unknown.
-    private static func videoAspect(for device: AVCaptureDevice) -> CGFloat {
-        let dims = CMVideoFormatDescriptionGetDimensions(device.activeFormat.formatDescription)
-        guard dims.width > 0, dims.height > 0 else { return 16.0 / 9.0 }
-        return CGFloat(dims.width) / CGFloat(dims.height)
-    }
 
     /// Resolve a camera by unique ID, or the system default when nil.
     private static func resolveDevice(_ deviceID: String?) -> AVCaptureDevice? {
@@ -345,9 +338,9 @@ private final class CircularBubbleView: NSView {
 /// Borderless camera window: the video itself IS the window — no frosted
 /// background, no border, no shadow. The frame is a big-radius rounded
 /// rectangle (squircle-ish) clipped directly on the camera feed, so the
-/// overlay blends into the recording with no "card" edge. Sized to the
-/// camera's real aspect ratio (16:9 for most webcams), so `.resizeAspectFill`
-/// fills it without cropping — no zoomed-in face.
+/// overlay blends into the recording with no "card" edge. The window is
+/// 4:3 by default (squarer than the 16:9 feed, so the face reads bigger
+/// and the overlay isn't a wide bar).
 private final class BorderlessCameraView: NSView {
     /// Corner radius as a fraction of the short edge — big enough to read
     /// as a soft squircle, keeping the rounded look of the lens card.
@@ -358,7 +351,7 @@ private final class BorderlessCameraView: NSView {
 
     private var previewLayer: AVCaptureVideoPreviewLayer?
 
-    init(videoWidth width: CGFloat, aspectRatio aspect: CGFloat = 16.0 / 9.0) {
+    init(videoWidth width: CGFloat, aspectRatio aspect: CGFloat = 4.0 / 3.0) {
         let height = width / max(aspect, 0.1)
         windowSize = NSSize(width: width, height: height)
 
