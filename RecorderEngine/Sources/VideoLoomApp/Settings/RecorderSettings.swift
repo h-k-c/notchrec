@@ -21,8 +21,10 @@ enum IslandScreenTarget: String, Equatable, Hashable {
 enum CameraStyle: String, Equatable {
     /// Circular floating bubble (Loom-style).
     case bubble
-    /// Rounded-rectangle preview: the camera fills the whole window edge to
-    /// edge, clipped by soft corners — the modern "immersive" look.
+    /// Frosted-glass lens: the camera video floats at its native aspect inside
+    /// a large-radius frosted glass card that blurs the screen behind it — the
+    /// 磨砂透镜 look popular in talking-head screen recordings. Raw value stays
+    /// "rect" for backward compatibility with saved settings.
     case rect
     /// Person cut out from the camera background via Vision segmentation,
     /// shown with no frame — like macOS Presenter Overlay's large mode.

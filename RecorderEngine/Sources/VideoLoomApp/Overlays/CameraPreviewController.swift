@@ -1,6 +1,7 @@
 import AppKit
 @preconcurrency import AVFoundation
 import CoreImage.CIFilterBuiltins
+import CoreMedia
 import Foundation
 import RecorderEngine
 import Vision
@@ -10,11 +11,13 @@ import Vision
 /// output without any frame compositing — what you see on screen is exactly
 /// what gets recorded.
 ///
-/// Two styles:
+/// Three styles:
 /// - `.bubble`: circular Loom-style preview (`AVCaptureVideoPreviewLayer`, no
 ///   data output — the engine records the screen and never touches the camera).
-/// - `.rect`: rounded-rectangle preview — the camera fills the whole window
-///   edge to edge with soft corners, for an immersive full-frame look.
+/// - `.rect`: frosted-glass lens — the camera video floats at its native
+///   aspect (16:9 for most webcams) inside a large-radius frosted glass card
+///   that blurs the screen behind it. Matching the window to the camera's
+///   aspect ratio means no cropping/zooming.
 /// - `.cutout`: the person is segmented from the camera background per frame
 ///   (Vision) and shown with no frame or border, like macOS Presenter Overlay.
 @MainActor
@@ -96,10 +99,13 @@ final class CameraPreviewController {
                 connection.automaticallyAdjustsVideoMirroring = false
                 connection.isVideoMirrored = true
             }
-            let rect = RoundedRectCameraView(frame: NSRect(x: 0, y: 0, width: diameter, height: diameter))
-            rect.install(previewLayer: preview)
-            content = rect
-            size = NSSize(width: diameter, height: diameter)
+            // Size the glass card to the camera's real aspect ratio, so the
+            // fill gravity doesn't crop or zoom the image (16:9 stays 16:9).
+            let lens = LensCameraView(videoDiameter: diameter,
+                                      aspectRatio: Self.videoAspect(for: device))
+            lens.install(previewLayer: preview)
+            content = lens
+            size = lens.cardSize
 
         case .cutout:
             guard let cutout = makeCutoutView(session: session, diameter: diameter) else { return }
@@ -183,6 +189,15 @@ final class CameraPreviewController {
     }
 
     // MARK: - Helpers
+
+    /// The camera's native aspect ratio (width / height) from its active
+    /// format — 16:9 for most webcams. Used to size the lens card so the
+    /// preview needs no crop. Falls back to 16:9 if unknown.
+    private static func videoAspect(for device: AVCaptureDevice) -> CGFloat {
+        let dims = CMVideoFormatDescriptionGetDimensions(device.activeFormat.formatDescription)
+        guard dims.width > 0, dims.height > 0 else { return 16.0 / 9.0 }
+        return CGFloat(dims.width) / CGFloat(dims.height)
+    }
 
     /// Resolve a camera by unique ID, or the system default when nil.
     private static func resolveDevice(_ deviceID: String?) -> AVCaptureDevice? {
@@ -322,43 +337,70 @@ private final class CircularBubbleView: NSView {
     }
 }
 
-/// Layer-backed rounded-rectangle container for the immersive camera style:
-/// the video fills the whole window edge to edge (no dead space) and is
-/// clipped by soft squircle-like corners, with the same hairline ring as the
-/// bubble so the overlay stays legible on any background.
-private final class RoundedRectCameraView: NSView {
-    /// Corner radius as a fraction of the side length — a soft squircle.
-    private static let cornerFraction: CGFloat = 0.22
+/// Frosted-glass "lens" card (the 磨砂透镜 look popular in talking-head screen
+/// recordings): the camera video floats at its native aspect ratio inside a
+/// large-radius frosted glass frame that blurs the screen behind it. Because
+/// the video window matches the camera's aspect (16:9 for most webcams),
+/// `.resizeAspectFill` fills it without cropping — no zoomed-in face.
+private final class LensCameraView: NSVisualEffectView {
+    /// Corner radius of the glass card as a fraction of its short edge —
+    /// big enough to read as a lens housing, not a plain rectangle.
+    private static let glassCornerFraction: CGFloat = 0.30
+    /// Soft corner radius of the video inset, as a fraction of video height.
+    private static let videoCornerFraction: CGFloat = 0.16
+    /// Frosted margin around the video, as a fraction of video width (min 10 pt).
+    private static let paddingFraction: CGFloat = 0.075
+    private static let minPadding: CGFloat = 10
 
+    /// Final window size for this card — used to size the panel.
+    let cardSize: NSSize
+
+    private let videoRect: NSRect
     private var previewLayer: AVCaptureVideoPreviewLayer?
 
-    override init(frame frameRect: NSRect) {
-        super.init(frame: frameRect)
+    init(videoDiameter diameter: CGFloat, aspectRatio aspect: CGFloat = 16.0 / 9.0) {
+        let videoW = diameter
+        let videoH = videoW / max(aspect, 0.1)
+        let pad = max(Self.minPadding, videoW * Self.paddingFraction)
+        let cardW = videoW + pad * 2
+        let cardH = videoH + pad * 2
+        cardSize = NSSize(width: cardW, height: cardH)
+        videoRect = NSRect(x: pad, y: pad, width: videoW, height: videoH)
+
+        super.init(frame: NSRect(origin: .zero, size: cardSize))
+
+        // The frosted glass itself: blur whatever the screen shows behind the
+        // card. `.hudWindow` is the classic dark 磨砂 material that makes the
+        // white video ring pop on any background.
+        material = .hudWindow
+        blendingMode = .behindWindow
+        state = .active
+
         wantsLayer = true
+        let radius = min(cardW, cardH) * Self.glassCornerFraction
+        layer?.cornerRadius = radius
         layer?.masksToBounds = true
+        layer?.borderWidth = 1
+        layer?.borderColor = NSColor.white.withAlphaComponent(0.40).cgColor
     }
 
     required init?(coder: NSCoder) { nil }
 
     func install(previewLayer: AVCaptureVideoPreviewLayer) {
         self.previewLayer = previewLayer
-        previewLayer.frame = bounds
+        previewLayer.frame = videoRect
+        previewLayer.cornerRadius = videoRect.height * Self.videoCornerFraction
+        previewLayer.masksToBounds = true
+        previewLayer.borderWidth = 1.5
+        previewLayer.borderColor = NSColor.white.withAlphaComponent(0.60).cgColor
         layer?.addSublayer(previewLayer)
-        layoutRect()
     }
 
     override func layout() {
         super.layout()
-        layoutRect()
-    }
-
-    private func layoutRect() {
-        let radius = min(bounds.width, bounds.height) * Self.cornerFraction
+        // Keep the glass corners and video inset correct if the panel ever resizes.
+        let radius = min(bounds.width, bounds.height) * Self.glassCornerFraction
         layer?.cornerRadius = radius
-        layer?.borderWidth = 2
-        layer?.borderColor = NSColor.white.withAlphaComponent(0.55).cgColor
-        previewLayer?.frame = bounds
-        previewLayer?.cornerRadius = radius
-        previewLayer?.masksToBounds = true
+        previewLayer?.frame = videoRect
     }
 }
