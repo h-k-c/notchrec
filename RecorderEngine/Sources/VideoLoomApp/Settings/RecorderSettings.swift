@@ -22,10 +22,10 @@ enum CameraStyle: String, Equatable {
     /// Circular floating bubble (Loom-style).
     case bubble
     /// Floating rounded camera window: the video clipped by big rounded
-    /// corners, ringed with a thin glowing white edge and a soft drop shadow
-    /// (the classic talking-head look) — no glass background. The 4:3 window
-    /// over the 16:9 feed trims a little off each side. Raw value stays
-    /// "rect" for backward compatibility with saved settings.
+    /// corners with a soft drop shadow that lifts it off the screen — no
+    /// border, no glass background. The 4:3 window over the 16:9 feed trims
+    /// a little off each side. Raw value stays "rect" for backward
+    /// compatibility with saved settings.
     case rect
     /// Person cut out from the camera background via Vision segmentation,
     /// shown with no frame — like macOS Presenter Overlay's large mode.

@@ -14,9 +14,9 @@ import Vision
 /// - `.bubble`: circular Loom-style preview (`AVCaptureVideoPreviewLayer`, no
 ///   data output — the engine records the screen and never touches the camera).
 /// - `.rect`: floating rounded window — the video clipped by big rounded
-///   corners, with a thin glowing white edge and a soft drop shadow that
-///   lifts it off the screen (the classic talking-head look). No glass
-///   background. 4:3 window over the 16:9 feed trims a little off each side.
+///   corners with a soft drop shadow that lifts it off the screen (no
+///   border, no glass background). 4:3 window over the 16:9 feed trims a
+///   little off each side.
 /// - `.cutout`: the person is segmented from the camera background per frame
 ///   (Vision) and shown with no frame or border, like macOS Presenter Overlay.
 @MainActor
@@ -98,10 +98,10 @@ final class CameraPreviewController {
                 connection.automaticallyAdjustsVideoMirroring = false
                 connection.isVideoMirrored = true
             }
-            // The window IS the video: rounded corners, glowing white edge
-            // and drop shadow live directly on the video view — no glass
-            // background, no extra card. Window is 4:3 (chosen over 16:9 so
-            // it isn't a wide bar): a 16:9 feed fills it via aspect-fill,
+            // The window IS the video: rounded corners and a soft drop
+            // shadow on the video view itself — no border, no glass
+            // background, no extra card. Window is 4:3 (chosen over 16:9
+            // so it isn't a wide bar): a 16:9 feed fills it via aspect-fill,
             // trimming a little off each side of the frame (~12% per side,
             // face slightly larger) — a deliberate trade-off, not a bug.
             let borderless = BorderlessCameraView(videoWidth: diameter,
@@ -335,20 +335,14 @@ private final class CircularBubbleView: NSView {
     }
 }
 
-/// Floating rounded camera window (the classic talking-head look): the
-/// video is clipped by big rounded corners, ringed with a thin glowing
-/// white edge, and lifted by a soft drop shadow so it reads as a 3D
-/// "screen" floating above the recording — no frosted background. The
+/// Floating rounded camera window: the video is clipped by big rounded
+/// corners and lifted by a soft drop shadow so it reads as a 3D "screen"
+/// floating above the recording — no frosted background, no border. The
 /// window is 4:3 by default (squarer than the 16:9 feed, so the face
 /// reads bigger and the overlay isn't a wide bar).
 private final class BorderlessCameraView: NSView {
     /// Corner radius as a fraction of the short edge — big rounded.
     private static let cornerFraction: CGFloat = 0.30
-    // Glowing edge
-    private static let edgeLineWidth: CGFloat = 1.5
-    private static let edgeAlpha: CGFloat = 0.85
-    private static let glowRadius: CGFloat = 4
-    private static let glowAlpha: Float = 0.75
     // Drop shadow (the 立体感)
     private static let shadowOpacity: Float = 0.30
     private static let shadowRadius: CGFloat = 10
@@ -358,7 +352,6 @@ private final class BorderlessCameraView: NSView {
     let windowSize: NSSize
 
     private var previewLayer: AVCaptureVideoPreviewLayer?
-    private let glowLayer = CAShapeLayer()
 
     init(videoWidth width: CGFloat, aspectRatio aspect: CGFloat = 4.0 / 3.0) {
         let height = width / max(aspect, 0.1)
@@ -375,17 +368,6 @@ private final class BorderlessCameraView: NSView {
         layer?.shadowOpacity = Self.shadowOpacity
         layer?.shadowRadius = Self.shadowRadius
         layer?.shadowOffset = Self.shadowOffset
-
-        // Thin white hairline with a white glow — the edge light.
-        glowLayer.strokeColor = NSColor.white.withAlphaComponent(Self.edgeAlpha).cgColor
-        glowLayer.fillColor = nil
-        glowLayer.lineWidth = Self.edgeLineWidth
-        glowLayer.shadowColor = NSColor.white.cgColor
-        glowLayer.shadowOpacity = Self.glowAlpha
-        glowLayer.shadowRadius = Self.glowRadius
-        glowLayer.zPosition = 1  // always above the video
-        updateGlowPath()
-        layer?.addSublayer(glowLayer)
     }
 
     required init?(coder: NSCoder) { nil }
@@ -402,11 +384,5 @@ private final class BorderlessCameraView: NSView {
         super.layout()
         previewLayer?.frame = bounds
         previewLayer?.cornerRadius = min(bounds.width, bounds.height) * Self.cornerFraction
-        updateGlowPath()
-    }
-
-    private func updateGlowPath() {
-        let radius = min(bounds.width, bounds.height) * Self.cornerFraction
-        glowLayer.path = CGPath(roundedRect: bounds, cornerWidth: radius, cornerHeight: radius, transform: nil)
     }
 }
