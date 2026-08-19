@@ -21,10 +21,11 @@ enum IslandScreenTarget: String, Equatable, Hashable {
 enum CameraStyle: String, Equatable {
     /// Circular floating bubble (Loom-style).
     case bubble
-    /// Borderless rounded camera window: the video itself is the window —
-    /// clipped by big rounded corners with no glass background, border or
-    /// shadow — sized to the camera's native aspect so nothing is cropped.
-    /// Raw value stays "rect" for backward compatibility with saved settings.
+    /// Floating rounded camera window: the video clipped by big rounded
+    /// corners, ringed with a thin glowing white edge and a soft drop shadow
+    /// (the classic talking-head look) — no glass background. The 4:3 window
+    /// over the 16:9 feed trims a little off each side. Raw value stays
+    /// "rect" for backward compatibility with saved settings.
     case rect
     /// Person cut out from the camera background via Vision segmentation,
     /// shown with no frame — like macOS Presenter Overlay's large mode.

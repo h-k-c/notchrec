@@ -229,7 +229,7 @@ enum L {
     }
 
     static var settingsRect: String {
-        loc(en: "Borderless Rounded", zh: "无边框圆角")
+        loc(en: "Glow Rounded", zh: "发光圆角")
     }
 
     static var settingsCutout: String {
