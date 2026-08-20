@@ -28,8 +28,6 @@ NotchRec 是一款用 **ScreenCaptureKit** 打造的 macOS 原生屏幕录制工
 - **免费开源** —— MIT 许可证，无激活码、无订阅、无任何付费功能
 - **原生体验** —— 无需 Electron，占用低，画质像素级精准
 
-> 原名 VideoLoom，现已更名为 NotchRec 并完全开源。
-
 ---
 
 ## 中文
@@ -43,7 +41,7 @@ NotchRec 是一款用 **ScreenCaptureKit** 打造的 macOS 原生屏幕录制工
 | 🎙️ 麦克风 + 系统音频 | 同时录制麦克风和桌面音频，适合教程、演示 |
 | 🎵 独立音频导出 | 录制结束自动导出 .m4a 音频（Passthrough 无二次压缩） |
 | 🔌 设备热插拔 | 摄像头 / 麦克风即插即用，接入实时刷新 |
-| 🏝️ 灵动岛联动 | 配合 [Auralink](https://github.com/h-k-c/ping-island) 在灵动岛展示录制状态与控制 |
+| 🏝️ 灵动岛形态 | 内置灵动岛（Notch）界面展示录制状态与控制，无需任何外部插件 |
 | ⌨️ 全局快捷键 | <code>⌘⇧R</code> 随时开始 / 停止录制 |
 | 🎬 编码预设 | H.264 / HEVC，省空间 / 均衡 / 高质量，帧率可调 |
 | ⏸️ 暂停 / 继续 | 录制中随时暂停，时间轴无缝衔接 |
@@ -138,7 +136,7 @@ A: 默认保存在 <code>~/Movies/NotchRec/</code> 目录，视频为 .mp4，音
 ### 🙏 致谢
 
 - [ScreenCaptureKit](https://developer.apple.com/documentation/screencapturekit) — Apple 官方屏幕采集框架
-- [Auralink](https://github.com/h-k-c/ping-island) — 灵动岛联动方案
+- [PingIsland](https://github.com/h-k-c/ping-island) — 灵动岛 UI 视觉参考（Notch 界面代码移植来源）
 - 灵感来源于 [Loom](https://www.loom.com) 的简洁录制体验
 
 ### 📄 License
@@ -158,7 +156,7 @@ A: 默认保存在 <code>~/Movies/NotchRec/</code> 目录，视频为 .mp4，音
 | 🎙️ Mic + System audio | Record microphone and desktop audio simultaneously |
 | 🎵 Standalone audio export | Auto-export .m4a after recording (passthrough, no re-encode) |
 | 🔌 Hot-plug devices | Camera / mic lists refresh instantly on connect/disconnect |
-| 🏝️ Dynamic Island | Integrates with [Auralink](https://github.com/h-k-c/ping-island) for island recording controls |
+| 🏝️ Dynamic Island | Built-in Notch UI shows recording status & controls — no external plugin required |
 | ⌨️ Global shortcut | <code>⌘⇧R</code> to start / stop from anywhere |
 | 🎬 Codec presets | H.264 / HEVC, Economy / Balanced / High quality, adjustable FPS |
 | ⏸️ Pause / Resume | Pause mid-recording; timeline stitches seamlessly |
@@ -239,7 +237,7 @@ Contributions are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md).
 ### 🙏 Credits
 
 - [ScreenCaptureKit](https://developer.apple.com/documentation/screencapturekit) — Apple's screen capture framework
-- [Auralink](https://github.com/h-k-c/ping-island) — Dynamic Island integration
+- [PingIsland](https://github.com/h-k-c/ping-island) — Notch UI visual reference (ported for the built-in Dynamic Island)
 - Inspired by [Loom](https://www.loom.com)'s clean recording experience
 
 ### 📄 License
