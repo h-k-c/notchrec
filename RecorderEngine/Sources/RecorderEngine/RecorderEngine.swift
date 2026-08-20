@@ -285,7 +285,7 @@ public actor RecorderEngine {
         )
         let dir = outputURL.deletingLastPathComponent()
         let stamp = Self.shotFormatter.string(from: Date())
-        let url = dir.appendingPathComponent("VideoLoom-Shot-\(stamp).png")
+        let url = dir.appendingPathComponent("NotchRec-Shot-\(stamp).png")
         try Self.writePNG(image, to: url)
         return url
     }
@@ -327,13 +327,13 @@ public actor RecorderEngine {
         let detail = "domain=\(e.domain) code=\(e.code) \(e.localizedDescription)"
         // Write full error diagnostics to /tmp so we can identify the real cause.
         let dump = """
-            [VideoLoom] Capture stopped at \(Date())
+            [NotchRec] Capture stopped at \(Date())
             Error:   \(e.domain) code=\(e.code)
             Desc:    \(e.localizedDescription)
             Reason:  \(e.localizedFailureReason ?? "—")
             Info:    \(e.userInfo)
             """
-        try? dump.write(to: URL(fileURLWithPath: "/tmp/videoloom-crash.log"), atomically: true, encoding: .utf8)
+        try? dump.write(to: URL(fileURLWithPath: "/tmp/notchrec-crash.log"), atomically: true, encoding: .utf8)
         let message = "Capture stopped: \(detail)"
         durationTicker?.cancel()
         durationTicker = nil

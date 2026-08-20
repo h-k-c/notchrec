@@ -2,7 +2,7 @@ import SwiftUI
 
 // MARK: - Aperture orb
 
-/// The VideoLoom mark: a camera-aperture glyph drawn as pure vector, so it stays
+/// The NotchRec mark: a camera-aperture glyph drawn as pure vector, so it stays
 /// crisp at the collapsed orb's tiny size and tints with the theme instead of
 /// shipping a raster logo. (Original artwork — the aperture is a generic public
 /// symbol, not a traced third-party logo.)

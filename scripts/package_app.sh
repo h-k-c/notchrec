@@ -1,37 +1,37 @@
 #!/bin/bash
-# Builds VideoLoomApp via SwiftPM and assembles a signed VideoLoom.app bundle.
+# Builds NotchRecApp via SwiftPM and assembles a signed NotchRec.app bundle.
 # No Xcode project — the bundle is hand-assembled so TCC sees a proper app
 # (its own bundle id + usage strings + code signature).
 set -euo pipefail
 
 PKG_DIR="$(cd "$(dirname "$0")/../RecorderEngine" && pwd)"
 DIST_DIR="$(cd "$(dirname "$0")/.." && pwd)/dist"
-APP="$DIST_DIR/VideoLoom.app"
-BUNDLE_ID="com.videoloom.app"
-# Set VIDEOLOOM_SIGN_IDENTITY to your Apple Developer certificate fingerprint,
+APP="$DIST_DIR/NotchRec.app"
+BUNDLE_ID="com.notchrec.app"
+# Set NOTCHREC_SIGN_IDENTITY to your Apple Developer certificate fingerprint,
 # or leave unset / use "-" for ad-hoc signing (loses TCC permission stability).
 # Default to the developer-account cert in the keychain (Developer ID first,
 # then Apple Development); only fall back to ad-hoc when neither exists.
 DEFAULT_IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null | awk '/Developer ID Application/ {print $2; exit}')"
 [ -n "$DEFAULT_IDENTITY" ] || DEFAULT_IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null | awk '/Apple Development/ {print $2; exit}')"
-IDENTITY="${VIDEOLOOM_SIGN_IDENTITY:-${DEFAULT_IDENTITY:--}}"
+IDENTITY="${NOTCHREC_SIGN_IDENTITY:-${DEFAULT_IDENTITY:--}}"
 CONFIG="${1:-release}"
 
-echo "▶︎ Building VideoLoomApp ($CONFIG)…"
-( cd "$PKG_DIR" && swift build -c "$CONFIG" --product VideoLoomApp )
+echo "▶︎ Building NotchRecApp ($CONFIG)…"
+( cd "$PKG_DIR" && swift build -c "$CONFIG" --product NotchRecApp )
 BIN_DIR="$(cd "$PKG_DIR" && swift build -c "$CONFIG" --show-bin-path)"
-BIN="$BIN_DIR/VideoLoomApp"
-[ -x "$BIN" ] || { echo "ERROR: VideoLoomApp binary not found"; exit 1; }
+BIN="$BIN_DIR/NotchRecApp"
+[ -x "$BIN" ] || { echo "ERROR: NotchRecApp binary not found"; exit 1; }
 
 echo "▶︎ Assembling ${APP}…"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$BIN" "$APP/Contents/MacOS/VideoLoom"
+cp "$BIN" "$APP/Contents/MacOS/NotchRec"
 
-# App icon (assets/VideoLoom.icns — generated from assets/icon.svg via iconutil)
+# App icon (assets/NotchRec.icns — generated from assets/icon.svg via iconutil)
 ASSETS_DIR="$(cd "$(dirname "$0")/../assets" && pwd)"
-if [ -f "$ASSETS_DIR/VideoLoom.icns" ]; then
-    cp "$ASSETS_DIR/VideoLoom.icns" "$APP/Contents/Resources/VideoLoom.icns"
+if [ -f "$ASSETS_DIR/NotchRec.icns" ]; then
+    cp "$ASSETS_DIR/NotchRec.icns" "$APP/Contents/Resources/NotchRec.icns"
 fi
 
 cat > "$APP/Contents/Info.plist" <<PLIST
@@ -39,11 +39,11 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CFBundleName</key>            <string>VideoLoom</string>
-    <key>CFBundleDisplayName</key>     <string>VideoLoom</string>
+    <key>CFBundleName</key>            <string>NotchRec</string>
+    <key>CFBundleDisplayName</key>     <string>NotchRec</string>
     <key>CFBundleIdentifier</key>      <string>$BUNDLE_ID</string>
-    <key>CFBundleExecutable</key>      <string>VideoLoom</string>
-    <key>CFBundleIconFile</key>        <string>VideoLoom</string>
+    <key>CFBundleExecutable</key>      <string>NotchRec</string>
+    <key>CFBundleIconFile</key>        <string>NotchRec</string>
     <key>CFBundlePackageType</key>     <string>APPL</string>
     <key>CFBundleShortVersionString</key> <string>0.3.0</string>
     <key>CFBundleVersion</key>         <string>1</string>
@@ -52,16 +52,16 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>NSHighResolutionCapable</key> <true/>
     <key>NSPrincipalClass</key>        <string>NSApplication</string>
     <key>NSCameraUsageDescription</key>
-        <string>VideoLoom shows your camera as a circular bubble in the recording.</string>
+        <string>NotchRec shows your camera as a circular bubble in the recording.</string>
     <key>NSMicrophoneUsageDescription</key>
-        <string>VideoLoom records your microphone into the screen recording.</string>
+        <string>NotchRec records your microphone into the screen recording.</string>
     <key>NSScreenCaptureUsageDescription</key>
-        <string>VideoLoom records your screen to create videos.</string>
+        <string>NotchRec records your screen to create videos.</string>
 </dict>
 </plist>
 PLIST
 
-ENTITLEMENTS="$DIST_DIR/videoloom.entitlements"
+ENTITLEMENTS="$DIST_DIR/notchrec.entitlements"
 cat > "$ENTITLEMENTS" <<ENT
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

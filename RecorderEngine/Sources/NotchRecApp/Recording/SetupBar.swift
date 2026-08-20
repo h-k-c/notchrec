@@ -88,7 +88,7 @@ struct SetupBar: View {
         ApertureOrb(diameter: Layout.collapsedWidth)
             .contentShape(Circle())
             .onTapGesture { collapsed = false }
-            .help(L.setupExpandVideoLoom)
+            .help(L.setupExpandNotchRec)
     }
 
     private var collapseButton: some View {
@@ -210,7 +210,7 @@ struct SetupBar: View {
         Menu {
             Button(L.setupSettings) { openSettings() }
             Divider()
-            Button(L.setupQuitVideoLoom) { NSApplication.shared.terminate(nil) }
+            Button(L.setupQuitNotchRec) { NSApplication.shared.terminate(nil) }
         } label: {
             Image(systemName: "gearshape.fill")
                 .font(.system(size: 15, weight: .semibold))

@@ -31,8 +31,8 @@ enum L {
     }
 
     static var screenPermissionHint: String {
-        loc(en: "Click 'Open Settings' and enable VideoLoom in Privacy & Security",
-            zh: "点击「打开设置」按钮，在隐私与安全性中勾选 VideoLoom 即可")
+        loc(en: "Click 'Open Settings' and enable NotchRec in Privacy & Security",
+            zh: "点击「打开设置」按钮，在隐私与安全性中勾选 NotchRec 即可")
     }
 
     static func permissionRequired(for label: String) -> String {
@@ -44,8 +44,8 @@ enum L {
         loc(en: "Open Settings", zh: "打开设置")
     }
 
-    static var videoLoomSettings: String {
-        loc(en: "VideoLoom Settings", zh: "VideoLoom 设置")
+    static var notchRecSettings: String {
+        loc(en: "NotchRec Settings", zh: "NotchRec 设置")
     }
 
     static var recordingSaved: String {
@@ -64,106 +64,6 @@ enum L {
 
     static var permissionMicrophone: String {
         loc(en: "Microphone", zh: "麦克风")
-    }
-
-    // MARK: - Activation
-
-    static var activationTitle: String {
-        loc(en: "Activate VideoLoom", zh: "激活 VideoLoom")
-    }
-
-    static var activationSubtitle: String {
-        loc(en: "Enter the license key you received after purchase",
-            zh: "输入购买后收到的激活码")
-    }
-
-    static var activationPlaceholder: String {
-        loc(en: "XXXXX-XXXXX-XXXXX-XXXXX-XXXXX",
-            zh: "XXXXX-XXXXX-XXXXX-XXXXX-XXXXX")
-    }
-
-    static var activationVerifying: String {
-        loc(en: "Verifying license key…", zh: "正在验证激活码…")
-    }
-
-    static var activationActivateButton: String {
-        loc(en: "Activate", zh: "激活")
-    }
-
-    static var activationSuccess: String {
-        loc(en: "Activated!", zh: "激活成功！")
-    }
-
-    static var activationEnterApp: String {
-        loc(en: "Enter VideoLoom", zh: "进入 VideoLoom")
-    }
-
-    static var activationFailed: String {
-        loc(en: "Activation Failed", zh: "激活失败")
-    }
-
-    static var activationRetry: String {
-        loc(en: "Retry", zh: "重试")
-    }
-
-    static var activationBuyLicense: String {
-        loc(en: "Buy License", zh: "购买激活码")
-    }
-
-    static var activationContactSupport: String {
-        loc(en: "Contact Support", zh: "联系支持")
-    }
-
-    // MARK: - License Status Labels
-
-    static var licenseNotActivated: String {
-        loc(en: "Enter license key to use VideoLoom",
-            zh: "请输入激活码以使用 VideoLoom")
-    }
-
-    static var licenseActivating: String {
-        loc(en: "Verifying license key…", zh: "正在验证激活码…")
-    }
-
-    static var licenseActivated: String {
-        loc(en: "Activated", zh: "已激活")
-    }
-
-    static var licenseExpired: String {
-        loc(en: "License expired. Please renew or reactivate.",
-            zh: "许可证已过期，请续费或重新激活")
-    }
-
-    // MARK: - License Error Messages
-
-    static var licenseActivationFailedCheckKey: String {
-        loc(en: "Activation failed. Please check your license key.",
-            zh: "激活失败，请检查激活码是否正确")
-    }
-
-    static var licenseCannotConnectServer: String {
-        loc(en: "Cannot connect to activation server. Please check your network and try again.",
-            zh: "无法连接激活服务器，请检查网络后重试")
-    }
-
-    static func licenseActivationFailed(_ desc: String) -> String {
-        loc(en: "Activation failed: \(desc)",
-            zh: "激活失败：\(desc)")
-    }
-
-    static var licenseNeedInternet: String {
-        loc(en: "Internet connection required to verify license. Please check your network.",
-            zh: "需要联网验证许可证，请检查网络连接")
-    }
-
-    static var licenseVerificationExpired: String {
-        loc(en: "License verification expired. Please reconnect to the internet and restart the app.",
-            zh: "许可证验证已过期，请联网后重新打开应用")
-    }
-
-    static var licenseActivateBeforeRecording: String {
-        loc(en: "Please activate VideoLoom before recording",
-            zh: "请先激活 VideoLoom 后再录制")
     }
 
     // MARK: - Settings
@@ -378,8 +278,8 @@ enum L {
 
     // MARK: - Setup Bar
 
-    static var setupExpandVideoLoom: String {
-        loc(en: "Expand VideoLoom", zh: "展开 VideoLoom")
+    static var setupExpandNotchRec: String {
+        loc(en: "Expand NotchRec", zh: "展开 NotchRec")
     }
 
     static var setupCollapseToOrb: String {
@@ -425,8 +325,8 @@ enum L {
         loc(en: "Settings…", zh: "设置…")
     }
 
-    static var setupQuitVideoLoom: String {
-        loc(en: "Quit VideoLoom", zh: "退出 VideoLoom")
+    static var setupQuitNotchRec: String {
+        loc(en: "Quit NotchRec", zh: "退出 NotchRec")
     }
 
     static var setupMoreOptions: String {

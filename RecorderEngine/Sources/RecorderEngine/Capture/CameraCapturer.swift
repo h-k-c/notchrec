@@ -43,8 +43,8 @@ final class CameraCapturer: NSObject, @unchecked Sendable {
     // Capture pipeline. All access is serialized through `stateQueue`.
     private let session = AVCaptureSession()
     private let output = AVCaptureVideoDataOutput()
-    private let delivery = DispatchQueue(label: "com.videoloom.camera.delivery")
-    private let stateQueue = DispatchQueue(label: "com.videoloom.camera.state")
+    private let delivery = DispatchQueue(label: "com.notchrec.camera.delivery")
+    private let stateQueue = DispatchQueue(label: "com.notchrec.camera.state")
     private var disconnectObserver: NSObjectProtocol?
     private var isRunning = false
 

@@ -26,7 +26,7 @@ final class CameraPreviewController {
     private var session: AVCaptureSession?
     private var cutoutProcessor: PersonCutoutProcessor?
     /// Session start/stop is blocking, so it runs off the main thread.
-    private let sessionQueue = DispatchQueue(label: "com.videoloom.camera-preview.session")
+    private let sessionQueue = DispatchQueue(label: "com.notchrec.camera-preview.session")
 
     var isShowing: Bool { panel != nil }
 
@@ -237,7 +237,7 @@ final class CameraPreviewController {
 /// by AVFoundation (`alwaysDiscardsLateVideoFrames`).
 private final class PersonCutoutProcessor: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
 
-    let processQueue = DispatchQueue(label: "com.videoloom.camera-cutout.process")
+    let processQueue = DispatchQueue(label: "com.notchrec.camera-cutout.process")
     /// Called on `processQueue` with the composited frame.
     var onFrame: ((CGImage) -> Void)?
 

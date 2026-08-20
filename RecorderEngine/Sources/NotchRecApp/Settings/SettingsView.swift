@@ -42,7 +42,7 @@ struct SettingsView: View {
                 .frame(width: 26, height: 26)
                 .background(Circle().fill(LinearGradient(colors: [Theme.blueLt, Theme.blue],
                                                          startPoint: .top, endPoint: .bottom)))
-            Text("VideoLoom").font(.system(size: 16, weight: .bold))
+            Text("NotchRec").font(.system(size: 16, weight: .bold))
             Spacer()
         }
         .padding(.horizontal, 2)

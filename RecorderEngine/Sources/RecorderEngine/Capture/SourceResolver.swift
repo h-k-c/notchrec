@@ -103,7 +103,12 @@ enum SourceResolver {
                           sourceRect: nil)
 
         case .region(let displayID, let rect):
-            guard rect.width >= 1, rect.height >= 1 else { throw ResolveError.emptyRegion }
+            // Reject null/empty regions and negative-size rects (CGRect width/height report magnitudes).
+            guard !rect.isNull,
+                  rect.minX < rect.maxX,
+                  rect.minY < rect.maxY,
+                  rect.width >= 1,
+                  rect.height >= 1 else { throw ResolveError.emptyRegion }
             guard let display = content.displays.first(where: { $0.displayID == displayID }) else {
                 throw ResolveError.displayNotFound(displayID)
             }

@@ -3,7 +3,7 @@ import Combine
 import SwiftUI
 
 /// The main dynamic island SwiftUI view.
-/// 1:1 reproduction of ping-island's VideoLoomIslandPanelView rendering.
+/// 1:1 reproduction of ping-island's NotchRecIslandPanelView rendering.
 struct NotchView: View {
     @ObservedObject var viewModel: NotchViewModel
     @ObservedObject private var lang = LanguageManager.shared
@@ -155,7 +155,7 @@ struct NotchView: View {
             EmptyView()
         } else {
             // Idle: show app name.
-            Text("VideoLoom")
+            Text("NotchRec")
                 .font(.custom("AvenirNextCondensed-Medium", size: 10.4))
                 .foregroundStyle(.white.opacity(0.5))
                 .lineLimit(1)
@@ -163,7 +163,7 @@ struct NotchView: View {
     }
 
     // MARK: - Content View (Opened State)
-    // 1:1 from VideoLoomIslandPanelView in ping-island.
+    // 1:1 from NotchRecIslandPanelView in ping-island.
 
     @ViewBuilder
     private var contentView: some View {
@@ -190,7 +190,7 @@ struct NotchView: View {
         }
     }
 
-    // MARK: - Recording Panel (1:1 from VideoLoomIslandPanelView.recordingPanel)
+    // MARK: - Recording Panel (1:1 from NotchRecIslandPanelView.recordingPanel)
     // Single row: status tag + timer + primary controls (pause / mic / camera / stop).
     // Tapping expands to reveal auxiliary tools (annotate / screenshot).
 
@@ -210,7 +210,7 @@ struct NotchView: View {
 
     @State private var isPanelExpanded = false
 
-    // MARK: - Stat Cluster (1:1 from VideoLoomIslandPanelView.statCluster)
+    // MARK: - Stat Cluster (1:1 from NotchRecIslandPanelView.statCluster)
 
     @ViewBuilder
     private var statCluster: some View {
@@ -239,7 +239,7 @@ struct NotchView: View {
         .fixedSize()
     }
 
-    // MARK: - Control Buttons (1:1 from VideoLoomIslandPanelView.controlButtons)
+    // MARK: - Control Buttons (1:1 from NotchRecIslandPanelView.controlButtons)
 
     @ViewBuilder
     private var controlButtons: some View {
@@ -280,7 +280,7 @@ struct NotchView: View {
         )
     }
 
-    // MARK: - peekIconButton (1:1 from VideoLoomIslandPanelView.peekIconButton)
+    // MARK: - peekIconButton (1:1 from NotchRecIslandPanelView.peekIconButton)
 
     private func peekIconButton(icon: String, tint: PluginTint, action: @escaping () -> Void) -> some View {
         Button(action: action) {
@@ -296,7 +296,7 @@ struct NotchView: View {
         .buttonStyle(NotchPressStyle())
     }
 
-    // MARK: - Finished Row (1:1 from VideoLoomIslandPanelView.finishedRow)
+    // MARK: - Finished Row (1:1 from NotchRecIslandPanelView.finishedRow)
 
     @ViewBuilder
     private var finishedRow: some View {

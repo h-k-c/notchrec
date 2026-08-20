@@ -78,9 +78,9 @@ public struct RecordingConfig: Sendable {
         self.captureSystemAudio = captureSystemAudio
     }
 
-    /// Builds a timestamped output URL like `VideoLoom-20260621-143000.mp4`.
+    /// Builds a timestamped output URL like `NotchRec-20260621-143000.mp4`.
     public func makeOutputURL(now: Date = Date()) -> URL {
-        let name = "VideoLoom-\(Self.outputFilenameFormatter.string(from: now)).mp4"
+        let name = "NotchRec-\(Self.outputFilenameFormatter.string(from: now)).mp4"
         return outputDirectory.appendingPathComponent(name)
     }
 

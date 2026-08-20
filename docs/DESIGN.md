@@ -1,4 +1,4 @@
-# VideoLoom 设计方案
+# NotchRec 设计方案
 
 > 本地优先的 macOS 屏幕 + 摄像头录制工具。无云端。
 > 形态：**菜单栏常驻 App（无 Dock 大窗）+ 设置窗口**，并能作为 **PingIsland（Auralink）插件登岛**——岛是主控制面。
@@ -53,7 +53,7 @@
 
 ```
 ┌──────────────────────────────────────────────────────────┐
-│  VideoLoom 菜单栏 App (LSUIElement · 无 Dock · 常驻)          │
+│  NotchRec 菜单栏 App (LSUIElement · 无 Dock · 常驻)          │
 │  ┌────────────────────────────────────────────────────┐  │
 │  │ RecorderEngine (Swift Package · 纯逻辑 · 无 UI 依赖)   │  │
 │  │ ScreenCaptureKit ─┐                                 │  │
@@ -206,7 +206,7 @@ App 持有 `RecorderEngine` 实例，菜单项/设置窗订阅 `events()`；所�
   - 选录制源（屏幕/窗口/App/区域）、选尺寸、选帧率、摄像头圆圈开关；
   - 「开始录制」；录制中显示计时 + 「停止」。
   - 交互逻辑跟普通录屏软件一致，只是承载在岛上。
-- 插件**自己不做重型录制**。它通过**本地控制通道**（XPC 或 Unix domain socket）把 配置 + start/stop 指令转发给常驻的 VideoLoom 菜单栏 App 里的 `RecorderEngine`，并接收状态回推到岛上刷新。
+- 插件**自己不做重型录制**。它通过**本地控制通道**（XPC 或 Unix domain socket）把 配置 + start/stop 指令转发给常驻的 NotchRec 菜单栏 App 里的 `RecorderEngine`，并接收状态回推到岛上刷新。
 
 ### 6.3 控制通道（v1 就预留，插件期才接）
 - `RecorderEngine` 外再包一层 `RecorderControlServer`（监听本地 socket，转译为 Engine 调用）。
@@ -245,7 +245,7 @@ App 持有 `RecorderEngine` 实例，菜单项/设置窗订阅 `events()`；所�
 ---
 
 ## 9. 待决策（开始编码前）
-- [ ] 项目名/Bundle 前缀：`VideoLoom` + `com.auralink.recorder`？（沿用 Auralink 命名空间便于登岛）
+- [ ] 项目名/Bundle 前缀：`NotchRec` + `com.auralink.recorder`？（沿用 Auralink 命名空间便于登岛）
 - [ ] v1 是否需要「暂停/继续」录制（影响 writer 设计）。
 - [ ] 默认编码 H.264 还是 HEVC（HEVC 体积小但兼容性略低）。
 - [ ] 是否默认额外保留原始分轨文件。

@@ -15,7 +15,7 @@ enum NotchOpenReason {
     case unknown
 }
 
-/// Simplified notch view model for VideoLoom's recording island.
+/// Simplified notch view model for NotchRec's recording island.
 /// Holds a direct reference to RecorderViewModel for real-time state.
 @MainActor
 final class NotchViewModel: ObservableObject {

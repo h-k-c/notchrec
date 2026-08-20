@@ -25,34 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         UserDefaults.standard.set(true, forKey: "ApplePersistenceIgnoreState")
     }
 
-    var activationWindow: NSWindow?
-
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // License check — show activation window if not activated.
-        LicenseManager.shared.checkAccess()
-
-        // Always observe activation state, even before unlocked.
-        LicenseManager.shared.$showActivation
-            .receive(on: RunLoop.main)
-            .sink { [weak self] show in
-                if show { self?.showActivationWindow() }
-                else { self?.hideActivationWindow() }
-            }
-            .store(in: &cancellables)
-
-        // When license becomes activated, kick off app setup.
-        LicenseManager.shared.$status
-            .receive(on: RunLoop.main)
-            .sink { [weak self] status in
-                if status == .activated { self?.setupApp() }
-            }
-            .store(in: &cancellables)
-
-        if LicenseManager.shared.showActivation {
-            showActivationWindow()
-        }
-        guard LicenseManager.shared.isUnlocked else { return }
-
         setupApp()
     }
 
@@ -64,7 +37,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         applyDisplayMode()
 
         DispatchQueue.main.async { [weak self] in
-            for w in NSApp.windows where !(w is NSPanel) && w != self?.activationWindow {
+            for w in NSApp.windows where !(w is NSPanel) {
                 w.close()
             }
         }
@@ -239,7 +212,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let view = SettingsView(model: model)
         let hosting = NSHostingController(rootView: view)
         let w = NSWindow(contentViewController: hosting)
-        w.title = L.videoLoomSettings
+        w.title = L.notchRecSettings
         w.styleMask = [.titled, .closable]
         w.isReleasedWhenClosed = false
         w.center()
@@ -253,45 +226,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - Reopen
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        if !LicenseManager.shared.isUnlocked {
-            showActivationWindow()
-        } else {
-            island.show()
-        }
+        island.show()
         return true
-    }
-
-    // MARK: - Activation Window
-
-    private func showActivationWindow() {
-        if let w = activationWindow {
-            w.makeKeyAndOrderFront(nil)
-            NSApp.activate(ignoringOtherApps: true)
-            return
-        }
-        let hosting = NSHostingController(rootView: ActivationView())
-        let w = NSWindow(contentViewController: hosting)
-        w.title = "Activate VideoLoom"
-        w.styleMask = [.titled, .closable]
-        w.isReleasedWhenClosed = false
-        w.setFrame(NSRect(x: 0, y: 0, width: 400, height: 420), display: false)
-        // Center on the main screen (not external)
-        if let mainScreen = NSScreen.main {
-            w.setFrameOrigin(NSPoint(
-                x: mainScreen.frame.midX - w.frame.width / 2,
-                y: mainScreen.frame.midY - w.frame.height / 2
-            ))
-        } else {
-            w.center()
-        }
-        activationWindow = w
-        w.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
-    }
-
-    private func hideActivationWindow() {
-        activationWindow?.orderOut(nil)
-        activationWindow = nil
     }
 
     // MARK: - Private

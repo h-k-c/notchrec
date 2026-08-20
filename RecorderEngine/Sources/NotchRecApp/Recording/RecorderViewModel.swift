@@ -274,12 +274,6 @@ final class RecorderViewModel: ObservableObject {
     }
 
     func start() async {
-        guard LicenseManager.shared.isUnlocked else {
-            showError(L.licenseActivateBeforeRecording, autoClear: true)
-            LicenseManager.shared.showActivation = true
-            return
-        }
-
         guard let source = CaptureSourceResolver.resolve(source: sourceSelection) else {
             showError(L.selectSourceFirst); return
         }

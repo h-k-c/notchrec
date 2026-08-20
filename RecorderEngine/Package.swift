@@ -10,7 +10,7 @@ let package = Package(
     products: [
         .library(name: "RecorderEngine", targets: ["RecorderEngine"]),
         .executable(name: "recordtest", targets: ["recordtest"]),
-        .executable(name: "VideoLoomApp", targets: ["VideoLoomApp"])
+        .executable(name: "NotchRecApp", targets: ["NotchRecApp"])
     ],
     targets: [
         .target(
@@ -27,7 +27,7 @@ let package = Package(
             ]
         ),
         .executableTarget(
-            name: "VideoLoomApp",
+            name: "NotchRecApp",
             dependencies: ["RecorderEngine"],
             resources: [.process("en.lproj"), .process("zh-Hans.lproj")],
             swiftSettings: [

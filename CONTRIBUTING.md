@@ -1,6 +1,6 @@
-# Contributing to VideoLoom
+# Contributing to NotchRec
 
-Thank you for your interest in contributing to VideoLoom! This guide will help you get started.
+Thank you for your interest in contributing to NotchRec! This guide will help you get started.
 
 ## 贡献指南 / Contribution Guide
 
@@ -15,8 +15,8 @@ Thank you for your interest in contributing to VideoLoom! This guide will help y
 
 ```bash
 # 1. Clone the repository
-git clone https://github.com/h-k-c/videoloom.git
-cd videoloom
+git clone https://github.com/h-k-c/notchrec.git
+cd notchrec
 
 # 2. Build the project
 cd RecorderEngine

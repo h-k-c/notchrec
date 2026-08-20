@@ -1,14 +1,14 @@
-# VideoLoom — UI/UX Design Brief
+# NotchRec — UI/UX Design Brief
 
-**Request:** Redesign the primary user-facing interface of VideoLoom, a macOS screen recorder.
+**Request:** Redesign the primary user-facing interface of NotchRec, a macOS screen recorder.
 Keep all features intact. Improve clarity, visual hierarchy, and delight without breaking the
 compact floating-widget paradigm.
 
 ---
 
-## 1. What VideoLoom Is
+## 1. What NotchRec Is
 
-VideoLoom is a **macOS-only screen recorder** distributed as a standalone `.app`.
+NotchRec is a **macOS-only screen recorder** distributed as a standalone `.app`.
 Its entire UI lives inside a **floating frosted-glass pill** — a compact, always-on-top
 control bar that hovers near the bottom of the screen. There is no traditional app window.
 The pill has three distinct faces that morph into each other:
@@ -82,7 +82,7 @@ Three icon-menus for selecting *what* to record. Only one source is active at a 
 
 6. **Gear menu** (`gearshape.fill`, dimmed ink)
    - "Settings…" — opens the Settings panel
-   - "Quit VideoLoom"
+   - "Quit NotchRec"
 
 7. **Collapse button** (`arrow.down.right.and.arrow.up.left`, 20 pt wide)
    - Collapses the pill to a small orb.

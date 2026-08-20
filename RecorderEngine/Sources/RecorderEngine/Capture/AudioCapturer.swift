@@ -40,8 +40,8 @@ final class AudioCapturer: NSObject, @unchecked Sendable {
     // Capture pipeline. All access is serialized through `stateQueue`.
     private let session = AVCaptureSession()
     private let output = AVCaptureAudioDataOutput()
-    private let delivery = DispatchQueue(label: "com.videoloom.audio.delivery")
-    private let stateQueue = DispatchQueue(label: "com.videoloom.audio.state")
+    private let delivery = DispatchQueue(label: "com.notchrec.audio.delivery")
+    private let stateQueue = DispatchQueue(label: "com.notchrec.audio.state")
     private var disconnectObserver: NSObjectProtocol?
     private var isRunning = false
 

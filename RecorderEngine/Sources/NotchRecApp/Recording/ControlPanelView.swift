@@ -2,7 +2,7 @@ import RecorderEngine
 import SwiftUI
 
 /// The floating control pill, a 1:1 reproduction of the designer's widget
-/// (`videoloom-widget.html`). It has two faces sharing one glass capsule:
+/// (`notchrec-widget.html`). It has two faces sharing one glass capsule:
 ///
 ///  • **Setup** (`SetupBar`) — camera circle · screen/window/app modes ·
 ///    camera/mic/audio device pickers · gear · the record button.
