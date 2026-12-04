@@ -28,6 +28,20 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/NotchRec"
 
+# Sparkle.framework (auto-update). SwiftPM leaves the prebuilt xcframework in
+# .build/artifacts; copy the macOS slice into Contents/Frameworks and point the
+# executable at it. The framework must be signed *before* the app bundle.
+SPARKLE_FW="$(find "$PKG_DIR/.build/artifacts" -type d -name "Sparkle.framework" 2>/dev/null | head -1)"
+if [ -n "$SPARKLE_FW" ]; then
+    mkdir -p "$APP/Contents/Frameworks"
+    cp -R "$SPARKLE_FW" "$APP/Contents/Frameworks/"
+    install_name_tool -add_rpath "@executable_path/../Frameworks" \
+        "$APP/Contents/MacOS/NotchRec" 2>/dev/null || true
+    echo "▶︎ Embedded Sparkle.framework"
+else
+    echo "warning: Sparkle.framework not found in .build/artifacts"
+fi
+
 # App icon (assets/NotchRec.icns — generated from assets/icon.svg via iconutil)
 ASSETS_DIR="$(cd "$(dirname "$0")/../assets" && pwd)"
 if [ -f "$ASSETS_DIR/NotchRec.icns" ]; then
@@ -55,6 +69,13 @@ cat > "$APP/Contents/Info.plist" <<PLIST
         <string>NotchRec shows your camera as a circular bubble in the recording.</string>
     <key>NSMicrophoneUsageDescription</key>
         <string>NotchRec records your microphone into the screen recording.</string>
+    <key>SUFeedURL</key>
+        <string>https://raw.githubusercontent.com/h-k-c/notchrec/main/appcast.xml</string>
+    <key>SUPublicEDKey</key>
+        <string>oZbK6h0R4eqy7h8ve0FeYhw7NFpOAdY9omn2fRxx/cU=</string>
+    <key>SUEnableAutomaticChecks</key> <true/>
+    <key>SUAutomaticallyUpdate</key>    <false/>
+    <key>SUScheduledCheckInterval</key>  <integer>86400</integer>
     <key>NSScreenCaptureUsageDescription</key>
         <string>NotchRec records your screen to create videos.</string>
 </dict>
@@ -74,11 +95,20 @@ cat > "$ENTITLEMENTS" <<ENT
 ENT
 
 echo "▶︎ Signing…"
+if [ -d "$APP/Contents/Frameworks/Sparkle.framework" ]; then
+    codesign --force --options runtime --timestamp=none \
+        --sign "$IDENTITY" \
+        "$APP/Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate" 2>/dev/null || true
+    codesign --force --options runtime --timestamp=none \
+        --sign "$IDENTITY" \
+        "$APP/Contents/Frameworks/Sparkle.framework"
+fi
+
 codesign --force --options runtime \
     --entitlements "$ENTITLEMENTS" \
     --identifier "$BUNDLE_ID" \
     --sign "$IDENTITY" \
-    --timestamp=none \
+    --timestamp \
     "$APP"
 
 echo "▶︎ Verifying…"

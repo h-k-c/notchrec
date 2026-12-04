@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import RecorderEngine
+import Sparkle
 import SwiftUI
 
 @MainActor
@@ -16,6 +17,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var notchViewModel: NotchViewModel?
     private let hotKey = HotKeyCenter()
     private var cancellables = Set<AnyCancellable>()
+    /// Sparkle's standard updater. Checks SUFeedURL on launch and daily; the
+    /// feed and the EdDSA public key live in Info.plist.
+    private var updaterController: SPUStandardUpdaterController?
     private var hiddenForIsland = false
     private var pendingPillShow: DispatchWorkItem?
     private var appIsSetup = false
@@ -35,6 +39,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         guard !appIsSetup else { return }
         appIsSetup = true
         applyDisplayMode()
+
+        updaterController = SPUStandardUpdaterController(
+            startingUpdater: true,
+            updaterDelegate: nil,
+            userDriverDelegate: nil
+        )
 
 
         DispatchQueue.main.async { [weak self] in

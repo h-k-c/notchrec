@@ -12,6 +12,10 @@ let package = Package(
         .executable(name: "recordtest", targets: ["recordtest"]),
         .executable(name: "NotchRecApp", targets: ["NotchRecApp"])
     ],
+    dependencies: [
+        // Auto-update. Sparkle ships a prebuilt xcframework for SwiftPM.
+        .package(url: "https://github.com/sparkle-project/Sparkle", from: "2.6.0")
+    ],
     targets: [
         .target(
             name: "RecorderEngine",
@@ -28,7 +32,10 @@ let package = Package(
         ),
         .executableTarget(
             name: "NotchRecApp",
-            dependencies: ["RecorderEngine"],
+            dependencies: [
+                "RecorderEngine",
+                .product(name: "Sparkle", package: "Sparkle")
+            ],
             resources: [.process("en.lproj"), .process("zh-Hans.lproj")],
             swiftSettings: [
                 .swiftLanguageMode(.v5)
