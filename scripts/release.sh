@@ -1,9 +1,15 @@
 #!/bin/bash
 # Build → sign → notarize → staple → zip → appcast entry.
 #
-# One-time setup (stores the Apple ID app-specific password in the keychain):
-#   xcrun notarytool store-credentials "notchrec" \
-#       --apple-id "you@example.com" --team-id "7T73244V8V"
+# Auth — either one works:
+#   A) App Store Connect API key (preferred):
+#        export NOTARY_KEY="$HOME/.appstoreconnect/private_keys/AuthKey_XXXX.p8"
+#        export NOTARY_KEY_ID="XXXX"
+#        export NOTARY_ISSUER="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+#      (Issuer ID: App Store Connect → Users and Access → Integrations)
+#   B) Apple ID app-specific password stored in the keychain:
+#        xcrun notarytool store-credentials "notchrec" \
+#            --apple-id "you@example.com" --team-id "7T73244V8V"
 #
 # Usage:
 #   ./scripts/release.sh            # build, notarize, staple, zip, update appcast
@@ -28,9 +34,17 @@ ZIP="$DIST/NotchRec-$VERSION.zip"
 
 # ---------------------------------------------------------------- notarization
 if [ "$NOTARIZE" = "1" ]; then
-    if ! xcrun notarytool history --keychain-profile "$PROFILE" >/dev/null 2>&1; then
-        echo "ERROR: no notarytool credentials for profile '$PROFILE'."
-        echo "Run once:"
+    # Pick an auth method: API key env vars win over the keychain profile.
+    if [ -n "${NOTARY_KEY:-}" ] && [ -n "${NOTARY_KEY_ID:-}" ] && [ -n "${NOTARY_ISSUER:-}" ]; then
+        AUTH=(--key "$NOTARY_KEY" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER")
+        echo "▶︎ Auth: App Store Connect API key ($NOTARY_KEY_ID)"
+    elif xcrun notarytool history --keychain-profile "$PROFILE" >/dev/null 2>&1; then
+        AUTH=(--keychain-profile "$PROFILE")
+        echo "▶︎ Auth: keychain profile '$PROFILE'"
+    else
+        echo "ERROR: no notarization credentials."
+        echo "Either set NOTARY_KEY / NOTARY_KEY_ID / NOTARY_ISSUER,"
+        echo "or run once:"
         echo "  xcrun notarytool store-credentials \"$PROFILE\" \\"
         echo "      --apple-id \"<your Apple ID>\" --team-id \"7T73244V8V\""
         exit 1
@@ -39,7 +53,7 @@ if [ "$NOTARIZE" = "1" ]; then
     echo "▶︎ Notarizing $VERSION (this usually takes 1–5 minutes)…"
     rm -f "$ZIP"
     ditto -c -k --sequesterRsrc --keepParent "$APP" "$ZIP"
-    xcrun notarytool submit "$ZIP" --keychain-profile "$PROFILE" --wait
+    xcrun notarytool submit "$ZIP" "${AUTH[@]}" --wait
 
     echo "▶︎ Stapling the ticket…"
     xcrun stapler staple "$APP"

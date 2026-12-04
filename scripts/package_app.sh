@@ -96,12 +96,21 @@ ENT
 
 echo "▶︎ Signing…"
 if [ -d "$APP/Contents/Frameworks/Sparkle.framework" ]; then
-    codesign --force --options runtime --timestamp=none \
-        --sign "$IDENTITY" \
-        "$APP/Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate" 2>/dev/null || true
-    codesign --force --options runtime --timestamp=none \
-        --sign "$IDENTITY" \
-        "$APP/Contents/Frameworks/Sparkle.framework"
+    FW="$APP/Contents/Frameworks/Sparkle.framework"
+    # Sign inside-out: nested helpers first, then the framework, then the app.
+    # Notarization rejects anything nested that lacks a Developer ID signature
+    # or a secure timestamp, and `codesign` on the framework alone does not
+    # reach the helpers inside it.
+    for item in \
+        "$FW/Versions/B/Autoupdate" \
+        "$FW/Versions/B/Updater.app" \
+        "$FW/Versions/B/XPCServices/Downloader.xpc" \
+        "$FW/Versions/B/XPCServices/Installer.xpc"; do
+        [ -e "$item" ] || continue
+        codesign --force --options runtime --timestamp \
+            --sign "$IDENTITY" "$item"
+    done
+    codesign --force --options runtime --timestamp --sign "$IDENTITY" "$FW"
 fi
 
 codesign --force --options runtime \
