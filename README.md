@@ -21,8 +21,7 @@ No Electron. No account. No telemetry. Free and open source.
 
 ---
 
-> 🎬 **Demo GIF goes here** — drop `assets/demo.gif` in and uncomment the line below.
-<!-- ![NotchRec demo](assets/demo.gif) -->
+![NotchRec demo](assets/demo.gif)
 
 ## Why NotchRec
 
@@ -65,6 +64,7 @@ First launch asks for **Screen Recording** permission. macOS requires you to qui
 | ⌨️ | **Global shortcut** — `⌘⇧R` starts / stops from anywhere |
 | 🎬 | **Codec presets** — H.264 / HEVC, Economy / Balanced / High quality, adjustable FPS |
 | ⏸️ | **Pause / resume** — pause mid-recording; the timeline stitches seamlessly |
+| ✏️ | **Draw while recording** — sketch on screen with a pen; strokes are baked into the video |
 | 📸 | **Screenshot while recording** — one-tap PNG saved next to the video |
 | 🔄 | **Auto-update** — Sparkle, checks once a day |
 
@@ -196,6 +196,7 @@ brew install --cask notchrec
 | ⌨️ 全局快捷键 | `⌘⇧R` 随时开始 / 停止录制 |
 | 🎬 编码预设 | H.264 / HEVC，省空间 / 均衡 / 高质量，帧率可调 |
 | ⏸️ 暂停 / 继续 | 录制中随时暂停，时间轴无缝衔接 |
+| ✏️ 录制中标注 | 录制时在屏幕上用画笔涂抹，笔迹直接烙进视频 |
 | 📸 录制截图 | 录制中一键截图，PNG 保存至同目录 |
 | 🔄 自动更新 | Sparkle 驱动，每天检查一次 |
 
