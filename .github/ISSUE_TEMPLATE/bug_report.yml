@@ -1,0 +1,55 @@
+name: Bug report
+description: Something isn't working
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. A short screen recording or screenshot makes these dramatically faster to fix.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you expected, and what actually happened.
+      placeholder: "I clicked Region, dragged a box, and the control bar disappeared instead of starting."
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open NotchRec
+        2. Click the region button
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: NotchRec version
+      description: Settings → About, or the release tag you installed
+      placeholder: "1.0.1"
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version & Mac model
+      placeholder: "macOS 15.1, MacBook Pro M3"
+    validations:
+      required: true
+  - type: dropdown
+    id: display-mode
+    attributes:
+      label: UI mode
+      options:
+        - Notch (Dynamic Island)
+        - Pill (floating bar)
+        - Not sure
+  - type: textarea
+    id: logs
+    attributes:
+      label: Console logs (optional)
+      description: 'Run `log stream --predicate ''process == "NotchRec"''` while reproducing, then paste anything red.'
+      render: shell
