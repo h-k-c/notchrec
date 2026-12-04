@@ -1,88 +1,109 @@
 #!/bin/bash
-# Build → sign → notarize → staple → zip → appcast entry.
+# One-command release: bump version → build → notarize → staple → zip →
+# appcast → GitHub release.
 #
-# Auth — either one works:
-#   A) App Store Connect API key (preferred):
-#        export NOTARY_KEY="$HOME/.appstoreconnect/private_keys/AuthKey_XXXX.p8"
-#        export NOTARY_KEY_ID="XXXX"
-#        export NOTARY_ISSUER="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
-#      (Issuer ID: App Store Connect → Users and Access → Integrations)
-#   B) Apple ID app-specific password stored in the keychain:
-#        xcrun notarytool store-credentials "notchrec" \
-#            --apple-id "you@example.com" --team-id "7T73244V8V"
+#   ./scripts/release.sh 1.0.2                       # full release
+#   ./scripts/release.sh 1.0.2 --notes notes.md      # custom release notes
+#   ./scripts/release.sh --dry-run                   # build only, no publish
 #
-# Usage:
-#   ./scripts/release.sh            # build, notarize, staple, zip, update appcast
-#   NOTARIZE=0 ./scripts/release.sh # skip notarization (local test)
+# Credentials live in scripts/notary.env (gitignored). Create it once with:
+#   NOTARY_KEY="$HOME/.appstoreconnect/private_keys/AuthKey_XXXX.p8"
+#   NOTARY_KEY_ID="XXXXXXXXXX"
+#   NOTARY_ISSUER="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DIST="$ROOT/dist"
 APP="$DIST/NotchRec.app"
-PROFILE="${NOTARY_PROFILE:-notchrec}"
-NOTARIZE="${NOTARIZE:-1}"
+PKG="$ROOT/scripts/package_app.sh"
 
-VERSION="$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Contents/Info.plist" 2>/dev/null || echo "")"
-BUILD="$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Contents/Info.plist" 2>/dev/null || echo "")"
+VERSION=""
+NOTES=""
+DRY_RUN=0
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --notes)   NOTES="$2"; shift 2 ;;
+        --dry-run) DRY_RUN=1; shift ;;
+        -h|--help) sed -n '2,14p' "$0"; exit 0 ;;
+        *)         VERSION="$1"; shift ;;
+    esac
+done
 
+# ---------------------------------------------------------------- credentials
+if [ -f "$ROOT/scripts/notary.env" ]; then
+    # shellcheck disable=SC1091
+    source "$ROOT/scripts/notary.env"
+fi
+
+# github.com is not reachable directly on this network — use the local proxy
+# when one is listening and nothing was configured explicitly.
+if [ -z "${HTTPS_PROXY:-}" ] && nc -z 127.0.0.1 10808 2>/dev/null; then
+    export HTTPS_PROXY="socks5h://127.0.0.1:10808"
+    export HTTP_PROXY="$HTTPS_PROXY"
+fi
+
+# ------------------------------------------------------------------- version
+if [ -n "$VERSION" ]; then
+    OLD="$(/usr/bin/sed -n '/<key>CFBundleShortVersionString<\/key>/s/.*<string>\(.*\)<\/string>.*/\1/p' "$PKG" | head -1)"
+    echo "▶︎ Version → $VERSION (was ${OLD:-unknown})"
+    /usr/bin/sed -i '' \
+        "s|<key>CFBundleShortVersionString</key> <string>[^<]*</string>|<key>CFBundleShortVersionString</key> <string>$VERSION</string>|" "$PKG"
+    # build number: bump by the patch component
+    PATCH="${VERSION##*.}"
+    [[ "$PATCH" =~ ^[0-9]+$ ]] || PATCH=1
+    /usr/bin/sed -i '' \
+        "s|<key>CFBundleVersion</key>         <string>[^<]*</string>|<key>CFBundleVersion</key>         <string>$PATCH</string>|" "$PKG"
+else
+    VERSION="$(/usr/bin/sed -n '/<key>CFBundleShortVersionString<\/key>/s/.*<string>\(.*\)<\/string>.*/\1/p' "$PKG" | head -1)"
+    echo "▶︎ Version stays $VERSION (pass a version to bump, e.g. ./scripts/release.sh 1.0.2)"
+fi
+
+# --------------------------------------------------------------------- build
 echo "▶︎ Building…"
-"$ROOT/scripts/package_app.sh" | tail -3
+"$ROOT/scripts/package_app.sh" | tail -2
 
-VERSION="$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Contents/Info.plist")"
 BUILD="$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Contents/Info.plist")"
 ZIP="$DIST/NotchRec-$VERSION.zip"
 
-# ---------------------------------------------------------------- notarization
-if [ "$NOTARIZE" = "1" ]; then
-    # Pick an auth method: API key env vars win over the keychain profile.
-    if [ -n "${NOTARY_KEY:-}" ] && [ -n "${NOTARY_KEY_ID:-}" ] && [ -n "${NOTARY_ISSUER:-}" ]; then
-        AUTH=(--key "$NOTARY_KEY" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER")
-        echo "▶︎ Auth: App Store Connect API key ($NOTARY_KEY_ID)"
-    elif xcrun notarytool history --keychain-profile "$PROFILE" >/dev/null 2>&1; then
-        AUTH=(--keychain-profile "$PROFILE")
-        echo "▶︎ Auth: keychain profile '$PROFILE'"
-    else
-        echo "ERROR: no notarization credentials."
-        echo "Either set NOTARY_KEY / NOTARY_KEY_ID / NOTARY_ISSUER,"
-        echo "or run once:"
-        echo "  xcrun notarytool store-credentials \"$PROFILE\" \\"
-        echo "      --apple-id \"<your Apple ID>\" --team-id \"7T73244V8V\""
+# --------------------------------------------------------------- notarization
+if [ "$DRY_RUN" = "1" ]; then
+    echo "▶︎ Dry run — skipping notarization and publishing"
+else
+    if [ -z "${NOTARY_KEY:-}" ] || [ -z "${NOTARY_KEY_ID:-}" ] || [ -z "${NOTARY_ISSUER:-}" ]; then
+        cat >&2 <<EOF
+ERROR: notarization credentials missing.
+Create $ROOT/scripts/notary.env with:
+  NOTARY_KEY="\$HOME/.appstoreconnect/private_keys/AuthKey_XXXX.p8"
+  NOTARY_KEY_ID="XXXXXXXXXX"
+  NOTARY_ISSUER="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+EOF
         exit 1
     fi
 
-    echo "▶︎ Notarizing $VERSION (this usually takes 1–5 minutes)…"
+    echo "▶︎ Notarizing $VERSION (1–5 min)…"
     rm -f "$ZIP"
     ditto -c -k --sequesterRsrc --keepParent "$APP" "$ZIP"
-    xcrun notarytool submit "$ZIP" "${AUTH[@]}" --wait
+    xcrun notarytool submit "$ZIP" \
+        --key "$NOTARY_KEY" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER" \
+        --wait | grep -E "status:|id:"
 
-    echo "▶︎ Stapling the ticket…"
-    xcrun stapler staple "$APP"
-    xcrun stapler validate "$APP"
-else
-    echo "▶︎ Skipping notarization (NOTARIZE=0)"
+    echo "▶︎ Stapling…"
+    xcrun stapler staple "$APP" >/dev/null
+    xcrun stapler validate "$APP" | tail -1
 fi
 
-# ------------------------------------------------------------------------ zip
-echo "▶︎ Packaging…"
+# ------------------------------------------------------------------------- zip
 rm -f "$ZIP"
 ditto -c -k --sequesterRsrc --keepParent "$APP" "$ZIP"
-
 SHA="$(shasum -a 256 "$ZIP" | awk '{print $1}')"
-SIZE="$(stat -f%z "$ZIP")"
 
-# ------------------------------------------------------------------- appcast
+# --------------------------------------------------------------------- appcast
 SIGN_UPDATE="$ROOT/RecorderEngine/.build/artifacts/sparkle/Sparkle/bin/sign_update"
-if [ -x "$SIGN_UPDATE" ]; then
-    SIG_LINE="$("$SIGN_UPDATE" "$ZIP")"   # sparkle:edSignature="…" length="…"
-else
-    echo "WARNING: sign_update not found — appcast entry will be unsigned"
-    SIG_LINE='sparkle:edSignature="" length="0"'
-fi
-
+[ -x "$SIGN_UPDATE" ] || { echo "ERROR: sign_update missing (run package_app.sh once)"; exit 1; }
+SIG_LINE="$("$SIGN_UPDATE" "$ZIP")"
 URL="https://github.com/h-k-c/notchrec/releases/download/v$VERSION/NotchRec-$VERSION.zip"
-APPCAST="$ROOT/appcast.xml"
 
-cat > "$APPCAST" <<XML
+cat > "$ROOT/appcast.xml" <<XML
 <?xml version="1.0" encoding="utf-8"?>
 <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
   <channel>
@@ -104,12 +125,30 @@ cat > "$APPCAST" <<XML
 XML
 
 echo
-echo "✓ Release $VERSION ready"
-echo "  artifact : $ZIP"
-echo "  sha256   : $SHA"
-echo "  bytes    : $SIZE"
-echo "  appcast  : $APPCAST"
+echo "✓ $ZIP"
+echo "  sha256: $SHA"
+
+if [ "$DRY_RUN" = "1" ]; then
+    echo "▶︎ Dry run — nothing published. appcast.xml updated locally."
+    exit 0
+fi
+
+# -------------------------------------------------------------------- publish
+echo "▶︎ Publishing GitHub release v$VERSION…"
+if gh release view "v$VERSION" >/dev/null 2>&1; then
+    gh release upload "v$VERSION" "$ZIP" --clobber
+else
+    if [ -n "$NOTES" ] && [ -f "$NOTES" ]; then
+        gh release create "v$VERSION" "$ZIP" --title "NotchRec v$VERSION" --notes-file "$NOTES"
+    else
+        gh release create "v$VERSION" "$ZIP" --title "NotchRec v$VERSION" --generate-notes
+    fi
+fi
+
+echo "▶︎ Pushing version bump + appcast…"
+git -C "$ROOT" add appcast.xml scripts/package_app.sh
+git -C "$ROOT" commit -q -m "chore(release): v$VERSION" || echo "  (nothing to commit)"
+git -C "$ROOT" push origin main
+
 echo
-echo "Next:"
-echo "  git add appcast.xml && git commit -m \"chore(release): v$VERSION\" && git push"
-echo "  gh release create v$VERSION \"$ZIP\" --title \"NotchRec v$VERSION\" --notes-file <notes.md>"
+echo "✓ Done — https://github.com/h-k-c/notchrec/releases/tag/v$VERSION"

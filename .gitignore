@@ -31,3 +31,6 @@ DerivedData/
 
 # Claude Code worktrees / session data
 .claude/
+
+# local notarization credentials
+scripts/notary.env
