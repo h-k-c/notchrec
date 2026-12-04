@@ -9,21 +9,55 @@ struct SettingsView: View {
     @ObservedObject var model: RecorderViewModel
     @ObservedObject private var lang = LanguageManager.shared
 
+    /// Measured height of the settings content, so the window can grow and
+    /// shrink with it (switching display mode adds/removes rows).
+    @State private var contentHeight: CGFloat = 0
+
+    /// Plain opaque window by default: the vibrancy backdrop costs a
+    /// WindowServer pass per frame (and feels like a 30 Hz window), and its
+    /// translucency is a constant source of visual bugs. Opt back in with
+    /// `NOTCHREC_GLASS_UI=1`.
+    static var plainStyle: Bool {
+        ProcessInfo.processInfo.environment["NOTCHREC_GLASS_UI"] == nil
+    }
+
+    /// Content taller than this scrolls instead of overflowing the screen.
+    private var maxHeight: CGFloat {
+        let visible = (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame.height ?? 900
+        return max(320, visible - 80)
+    }
+
     var body: some View {
-        // No ScrollView — the window sizes to the content's height so everything
-        // fits without scrolling.
-        VStack(alignment: .leading, spacing: 14) {
-            header
-            outputCard
-            videoCard
-            bubbleCard
-            generalCard
+        ScrollView(.vertical) {
+            VStack(alignment: .leading, spacing: 14) {
+                header
+                outputCard
+                videoCard
+                bubbleCard
+                generalCard
+            }
+            .padding(.horizontal, 18)
+            .padding(.bottom, 18)
+            .padding(.top, 10)        // just clear the traffic lights — no big empty band
+            .frame(width: 380)
+            .background(
+                GeometryReader { proxy in
+                    Color.clear.preference(key: SettingsContentHeightKey.self,
+                                           value: proxy.size.height)
+                }
+            )
         }
-        .padding(.horizontal, 18)
-        .padding(.bottom, 18)
-        .padding(.top, 10)            // just clear the traffic lights — no big empty band
+        .scrollIndicators(contentHeight > maxHeight ? .automatic : .never)
         .frame(width: 380)
-        .background(.regularMaterial)
+        .frame(height: min(max(contentHeight, 220), maxHeight))
+        .onPreferenceChange(SettingsContentHeightKey.self) { contentHeight = $0 }
+        .background {
+            if Self.plainStyle {
+                Color(nsColor: .windowBackgroundColor)
+            } else {
+                SettingsGlass()
+            }
+        }
         .background(WindowConfigurator())
         .tint(Theme.blue)
         .preferredColorScheme(.light)
@@ -208,5 +242,15 @@ struct SettingsView: View {
                 .frame(width: 84, alignment: .leading)
             control()
         }
+    }
+}
+
+
+// MARK: - Content height plumbing
+
+private struct SettingsContentHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
     }
 }

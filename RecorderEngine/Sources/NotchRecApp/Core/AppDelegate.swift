@@ -4,7 +4,7 @@ import RecorderEngine
 import SwiftUI
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     static weak var shared: AppDelegate?
 
@@ -35,6 +35,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard !appIsSetup else { return }
         appIsSetup = true
         applyDisplayMode()
+
 
         DispatchQueue.main.async { [weak self] in
             for w in NSApp.windows where !(w is NSPanel) {
@@ -94,7 +95,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             syncPillVisibility(state: model.state, justFinished: model.justFinished)
         case .pill:
             teardownNotchMode()
-            island.show()
+            // Go through syncPillVisibility() rather than island.show() so the
+            // "settings window is open, keep overlays away" rule applies to
+            // both modes equally. Calling show() directly made the pill vanish
+            // when switching to 灵动岛 but pop back when switching to 药丸.
+            syncPillVisibility(state: model.state, justFinished: model.justFinished)
         }
     }
 
@@ -150,6 +155,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func syncPillVisibility(state: RecorderState, justFinished: Bool) {
         pendingPillShow?.cancel()
+
+        // The pill lives at `.popUpMenu` level, so it always floats above the
+        // (normal-level) settings window and covers its lower controls. While
+        // settings is open, keep the pill out of the way.
         let mode = model.settings.islandDisplayMode
 
         switch mode {
@@ -207,20 +216,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             w.makeKeyAndOrderFront(nil)
             w.orderFrontRegardless()
             NSApp.activate(ignoringOtherApps: true)
+            island.hide()
             return
         }
         let view = SettingsView(model: model)
         let hosting = NSHostingController(rootView: view)
         let w = NSWindow(contentViewController: hosting)
+        w.delegate = self
         w.title = L.notchRecSettings
         w.styleMask = [.titled, .closable]
         w.isReleasedWhenClosed = false
-        w.center()
         w.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
         settingsWindow = w
+        w.center()
         w.makeKeyAndOrderFront(nil)
         w.orderFrontRegardless()
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    // MARK: - NSWindowDelegate
+
+    func windowWillClose(_ notification: Notification) {
+        // Settings closed — nothing else to unwind: the overlays were never
+        // touched (the settings window simply sits above them).
     }
 
     // MARK: - Reopen

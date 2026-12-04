@@ -72,6 +72,7 @@ final class IslandWindow: NSObject, NSWindowDelegate {
         dragGrabOffset = nil
         let frame = panel.frame
         anchor = NSPoint(x: frame.midX, y: frame.minY)
+        savePosition()
         if let screen = bestScreen(for: frame) {
             targetVisible = screen.visibleFrame
         }
@@ -81,6 +82,7 @@ final class IslandWindow: NSObject, NSWindowDelegate {
         guard didPosition, !isApplyingAnchor else { return }
         let frame = panel.frame
         anchor = NSPoint(x: frame.midX, y: frame.minY)
+        savePosition()
         if let screen = bestScreen(for: frame) {
             targetVisible = screen.visibleFrame
         }
@@ -103,12 +105,38 @@ final class IslandWindow: NSObject, NSWindowDelegate {
                                                width: Layout.fallbackWidth,
                                                height: Layout.fallbackHeight)
 
+    /// The pill is a floating HUD, so remember where the user parked it.
+    private static let positionKey = "pillOriginX"
+    private static let positionKeyY = "pillOriginY"
+
+    private func savePosition() {
+        let origin = panel.frame.origin
+        UserDefaults.standard.set(Double(origin.x), forKey: Self.positionKey)
+        UserDefaults.standard.set(Double(origin.y), forKey: Self.positionKeyY)
+    }
+
+    private func savedAnchor() -> NSPoint? {
+        guard UserDefaults.standard.object(forKey: Self.positionKey) != nil else { return nil }
+        let x = UserDefaults.standard.double(forKey: Self.positionKey)
+        let y = UserDefaults.standard.double(forKey: Self.positionKeyY)
+        let probe = NSRect(x: x, y: y, width: panel.frame.width, height: panel.frame.height)
+        // Ignore a saved spot that no longer exists (display unplugged, etc.).
+        guard NSScreen.screens.contains(where: { $0.frame.intersects(probe) }) else { return nil }
+        return NSPoint(x: x + panel.frame.width / 2, y: y)
+    }
+
     func show() {
         let visible = primaryVisibleFrame
         targetVisible = visible
-        anchor = NSPoint(x: visible.midX, y: visible.minY + Layout.bottomMargin)
-        didPosition = true
-        applyAnchor(size: panel.frame.size)
+        // Only home the pill the first time. `show()` runs on every state
+        // change (and on click), so re-anchoring here would snap a pill the
+        // user dragged somewhere back to the bottom centre.
+        if !didPosition {
+            anchor = savedAnchor() ?? NSPoint(x: visible.midX,
+                                              y: visible.minY + Layout.bottomMargin)
+            didPosition = true
+            applyAnchor(size: panel.frame.size)
+        }
         panel.makeKeyAndOrderFront(nil)
         panel.orderFrontRegardless()
     }
